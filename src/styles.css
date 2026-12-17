@@ -38,6 +38,12 @@ button.link { background:none; border:0; color:var(--fraco); text-decoration:und
 .lista li { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--linha); }
 .lista span { color:var(--fraco); font-size:.85rem; }
 .lista li.fora { opacity:.45; }
+.lista li.saiu { opacity:.85; }
+.lista li small.reveladas { display:block; color:var(--ouro); }
+button.saida { align-self:center; margin-top:18px; font-size:.88rem; }
+.modal-fundo { position:fixed; inset:0; z-index:50; background:#000b; display:flex; align-items:center; justify-content:center; padding:20px; }
+.modal-fundo .modal { max-width:380px; width:100%; margin:0; }
+.modal .botoes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .log li { font-size:.88rem; color:var(--fraco); padding:6px 0; border-bottom:1px solid var(--linha); }
 .img { display:block; width:100%; object-fit:cover; border-radius:8px; aspect-ratio:1; }
 .img.larga { aspect-ratio:16/9; } .img.capa { aspect-ratio:4/5; max-height:42vh; object-fit:cover; }

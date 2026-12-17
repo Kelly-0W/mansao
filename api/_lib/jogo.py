@@ -75,7 +75,8 @@ def revanche(g, i, para_sala):
     if i != 0:
         raise Erro("Só quem criou a sala pode começar outra partida.")
     jogadores = [{"token": j["token"], "nome": j["nome"], "mao": [], "ativo": True,
-                  "notas": {"marcas": {}, "texto": ""}, "vistos": [], "respostas": []} for j in g["jogadores"]]
+                  "notas": {"marcas": {}, "texto": ""}, "vistos": [], "respostas": []}
+                 for j in g["jogadores"] if not j.get("saiu")]
     partida = g.get("partida", 1) + 1
     g.clear()
     g.update(fase="lobby", jogadores=jogadores, log=[], partida=partida)
@@ -104,11 +105,14 @@ def perguntar(g, i, s, a, l):
     if g["perguntou"]:
         raise Erro("Você já fez sua pergunta neste turno.")
     validar_trio(g, s, a, l)
-    n = len(g["jogadores"])
-    g["fase"] = "resposta"
     g["perguntou"] = True
-    g["pergunta"] = {"suspeito": s, "arma": a, "local": l, "responde": (i + 1) % n}
     log(g, f"{g['jogadores'][i]['nome']} perguntou: {NPC[s]['nome']}, {ARMA[a]['nome']}, {LOCAL[l]['nome']}.")
+    resp = _prox_resp(g, i)
+    if resp == i:
+        log(g, "Ninguém pôde ajudar: não há mais ninguém na mesa para responder.")
+        return
+    g["fase"] = "resposta"
+    g["pergunta"] = {"suspeito": s, "arma": a, "local": l, "responde": resp}
 
 
 def cartas_uteis(g, i):
@@ -134,7 +138,20 @@ def responder(g, i, carta):
     if uteis:
         raise Erro("Você tem uma dessas cartas, então precisa mostrar. (Só você está vendo este aviso.)")
     log(g, f"{eu['nome']} não pôde ajudar.")
-    prox = (i + 1) % len(g["jogadores"])
+    _proximo_respondente(g, i)
+
+
+def _prox_resp(g, k):
+    """Próximo jogador depois de k que ainda está na mesa (quem saiu não responde)."""
+    n = len(g["jogadores"])
+    p = (k + 1) % n
+    while g["jogadores"][p].get("saiu"):
+        p = (p + 1) % n
+    return p
+
+
+def _proximo_respondente(g, i):
+    prox = _prox_resp(g, i)
     if prox == g["vez"]:
         log(g, "Ninguém pôde ajudar: cada carta está na solução, na mão de quem perguntou ou no baralho.")
         g["pergunta"] = None
@@ -183,10 +200,7 @@ def palpite(g, i, s, a, l):
         else:
             validar_trio(g, s, a, l)
             g["finais"][str(i)] = {"suspeito": s, "arma": a, "local": l}
-        if all(str(k) in g["finais"] for k in ativos(g)):
-            g["vencedores"] = [g["jogadores"][int(k)]["nome"] for k, v in g["finais"].items() if v == g["solucao"]]
-            g["fase"] = "fim"
-            log(g, "Caso encerrado." if g["vencedores"] else "O assassino fugiu.")
+        _fechar_ultima(g)
         return
     minha_vez(g, i)
     validar_trio(g, s, a, l)
@@ -202,6 +216,13 @@ def palpite(g, i, s, a, l):
         log(g, "Ninguém restou para investigar. O assassino fugiu.")
         return
     _avancar(g)
+
+
+def _fechar_ultima(g):
+    if all(str(k) in g["finais"] for k in ativos(g)):
+        g["vencedores"] = [g["jogadores"][int(k)]["nome"] for k, v in g["finais"].items() if v == g["solucao"]]
+        g["fase"] = "fim"
+        log(g, "Caso encerrado." if g["vencedores"] else "O assassino fugiu.")
 
 
 def opcoes_extras(g, j):
@@ -240,6 +261,10 @@ def interrogar(g, i, npc, tipo, alvo):
     texto = N.responder(g["seed"], g["noite"], g["vitima"], g["solucao"], npc, p, tipo, alvo)
     j["respostas"].append({"rodada": g["rodada"], "npc": npc, "tipo": tipo, "alvo": alvo, "texto": texto})
     g["interrogados"].append(i)
+    _fechar_interrogatorio(g)
+
+
+def _fechar_interrogatorio(g):
     if all(k in g["interrogados"] for k in ativos(g)):
         if g["rodada"] == REGRAS["rodadas_interrogatorio"][-1]:
             g["fase"], g["finais"] = "ultima", {}
@@ -247,6 +272,49 @@ def interrogar(g, i, npc, tipo, alvo):
         else:
             g["rodada"] += 1
             g["fase"], g["vez"] = "turno", ativos(g)[0]
+
+
+def _nome_carta(c):
+    cat, id_ = c.split(":")
+    return {"suspeito": NPC, "arma": ARMA, "local": LOCAL}[cat][id_]["nome"]
+
+
+def sair(g, i):
+    j = g["jogadores"][i]
+    if g["fase"] in ("lobby", "fim"):
+        raise Erro("Não há partida em andamento para sair.")
+    if j.get("saiu"):
+        raise Erro("Você já saiu desta partida.")
+    if i == 0:
+        raise Erro("Quem criou a sala não pode sair: encerre a partida.")
+    j["saiu"], j["ativo"] = True, False
+    g["finais"].pop(str(i), None)
+    cartas = ", ".join(_nome_carta(c) for c in j["mao"]) or "nenhuma"
+    log(g, f"{j['nome']} saiu da partida. Cartas reveladas: {cartas}.")
+    if not ativos(g):
+        g.update(fase="fim", pergunta=None, vencedores=[])
+        log(g, "Ninguém restou para investigar. O assassino fugiu.")
+        return
+    fase = g["fase"]
+    if fase == "turno" and g["vez"] == i:
+        _avancar(g)
+    elif fase == "resposta" and g["vez"] == i:
+        _avancar(g)
+    elif fase == "resposta" and g["pergunta"]["responde"] == i:
+        _proximo_respondente(g, i)
+    elif fase == "interrogatorio":
+        _fechar_interrogatorio(g)
+    elif fase == "ultima":
+        _fechar_ultima(g)
+
+
+def encerrar(g, i):
+    if i != 0:
+        raise Erro("Só quem criou a sala pode encerrar a partida.")
+    if g["fase"] in ("lobby", "fim"):
+        raise Erro("Não há partida em andamento para encerrar.")
+    g.update(fase="fim", pergunta=None, vencedores=[], encerrada=True)
+    log(g, f"{g['jogadores'][i]['nome']} encerrou a partida.")
 
 
 def anotar(g, i, marcas, texto):
@@ -261,7 +329,9 @@ def visao(g, i):
     """O que o jogador i pode ver. Nada fora daqui sai do servidor."""
     j = g["jogadores"][i]
     v = {"fase": g["fase"], "partida": g.get("partida", 1), "eu": i, "log": g["log"],
-         "jogadores": [{"nome": x["nome"], "ativo": x["ativo"], "cartas": len(x["mao"])} for x in g["jogadores"]],
+         "jogadores": [{"nome": x["nome"], "ativo": x["ativo"], "cartas": len(x["mao"]),
+                        "saiu": bool(x.get("saiu")), "reveladas": x["mao"] if x.get("saiu") else None}
+                       for x in g["jogadores"]],
          "notas": j["notas"]}
     if g["fase"] == "lobby":
         return v
@@ -278,5 +348,5 @@ def visao(g, i):
         v["ja_palpitei"] = str(i) in g["finais"]
         v["faltam"] = [g["jogadores"][k]["nome"] for k in ativos(g) if str(k) not in g["finais"]]
     if g["fase"] == "fim":
-        v.update(solucao=g["solucao"], vencedores=g["vencedores"])
+        v.update(solucao=g["solucao"], vencedores=g["vencedores"], encerrada=bool(g.get("encerrada")))
     return v

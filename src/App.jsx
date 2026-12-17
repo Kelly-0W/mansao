@@ -66,6 +66,15 @@ export default function App() {
     setOcupado(false)
   }
 
+  async function deixar() {
+    setOcupado(true); setErro('')
+    try {
+      await api.agir(sessao, 'sair')
+      sair()
+    } catch (e) { setErro(e.message); atualizar() }
+    setOcupado(false)
+  }
+
   function entrou(s) { gravarSessao(s); setErro(''); setV(null); setAba('jogo'); setSessao(s) }
   function sair() { gravarSessao(null); setSessao(null); setV(null); setErro('') }
 
@@ -84,7 +93,7 @@ export default function App() {
       </header>
       {erro && <div className="erro" onClick={() => setErro('')}>{erro}</div>}
       <main>
-        {aba === 'jogo' && <Jogo key={'jogo-' + v.partida} v={v} agir={agir} ocupado={ocupado} sair={sair} verMapa={() => setAba('mansao')} />}
+        {aba === 'jogo' && <Jogo key={'jogo-' + v.partida} v={v} agir={agir} ocupado={ocupado} sair={sair} deixar={deixar} verMapa={() => setAba('mansao')} />}
         {aba === 'diario' && <div className="folha"><Diario v={v} /></div>}
         <div key={'notas-' + v.partida} hidden={aba !== 'bloquinho'}><div className="folha caderno"><Bloquinho v={v} sessao={sessao} depois={atualizar} /></div></div>
         {aba === 'mansao' && <div className="folha"><Mansao v={v} /></div>}
@@ -254,7 +263,7 @@ function Tabuleiro({ v, abrir }) {
   )
 }
 
-function Jogo({ v, agir, ocupado, sair, verMapa }) {
+function Jogo({ v, agir, ocupado, sair, deixar, verMapa }) {
   // key por partida: nada de escolha pela metade sobrando da partida anterior
 
   const eu = v.jogadores[v.eu]
@@ -286,6 +295,32 @@ function Jogo({ v, agir, ocupado, sair, verMapa }) {
       {mesa && <Tabuleiro v={v} abrir={verMapa} />}
       {conteudo}
       {mesa && v.log.length > 0 && <p className="ultimo">{v.log.at(-1)}</p>}
+      {v.fase !== 'fim' && <Saida v={v} agir={agir} deixar={deixar} ocupado={ocupado} />}
+    </>
+  )
+}
+
+function Saida({ v, agir, deixar, ocupado }) {
+  const [aberto, setAberto] = useState(false)
+  const anfitriao = v.eu === 0
+  const confirmar = () => { setAberto(false); return anfitriao ? agir('encerrar') : deixar() }
+  return (
+    <>
+      <button className="link saida" onClick={() => setAberto(true)}>{anfitriao ? 'Encerrar partida' : 'Sair da partida'}</button>
+      {aberto && (
+        <div className="modal-fundo" onClick={() => setAberto(false)}>
+          <div className="caixa modal" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h2>{anfitriao ? 'Encerrar a partida?' : 'Sair da partida?'}</h2>
+            <p>{anfitriao
+              ? 'A partida termina agora para todos, com a tela de derrota. Isso não pode ser desfeito.'
+              : 'Suas cartas serão reveladas na hora para os outros jogadores e você não poderá voltar a esta partida.'}</p>
+            <div className="botoes">
+              <button className="sec" onClick={() => setAberto(false)}>Cancelar</button>
+              <button className="perigo" disabled={ocupado} onClick={confirmar}>{anfitriao ? 'Sim, encerrar' : 'Sim, sair'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }
@@ -441,8 +476,12 @@ function Diario({ v }) {
     <>
       <h3>Mesa</h3>
       <ul className="lista">{v.jogadores.map((j, i) => (
-        <li key={i} className={j.ativo ? '' : 'fora'}>
-          {j.nome}{i === v.eu ? ' (você)' : ''} <span>{j.cartas} {j.cartas === 1 ? 'carta' : 'cartas'}</span>
+        <li key={i} className={(j.ativo ? '' : 'fora') + (j.saiu ? ' saiu' : '')}>
+          <div>
+            {j.nome}{i === v.eu ? ' (você)' : ''}{j.saiu && ' · saiu'}
+            {j.saiu && <small className="reveladas">Cartas reveladas: {j.reveladas.length ? j.reveladas.map(nomeDe).join(', ') : 'nenhuma'}</small>}
+          </div>
+          <span>{j.cartas} {j.cartas === 1 ? 'carta' : 'cartas'}</span>
         </li>))}</ul>
       <div className="vitima baralho">
         <Imagem caminho="cartas/verso" rotulo="verso" forma="mini" />
@@ -541,7 +580,8 @@ function Fim({ v, agir, ocupado, sair }) {
   return (
     <div className="caixa fim">
       <Imagem caminho={`telas/${venceu ? 'vitoria' : 'derrota'}`} rotulo={venceu ? 'vitória' : 'derrota'} forma="larga" />
-      <h2>{venceu ? 'Caso resolvido' : 'O assassino fugiu'}</h2>
+      <h2>{venceu ? 'Caso resolvido' : v.encerrada ? 'Partida encerrada' : 'O assassino fugiu'}</h2>
+      {v.encerrada && <p>{v.jogadores[0].nome} encerrou a partida.</p>}
       {venceu && <p>{v.vencedores.join(' e ')} {v.vencedores.length > 1 ? 'descobriram' : 'descobriu'} a verdade.</p>}
       <div className="cartas tres">
         {[['suspeito', s.suspeito], ['arma', s.arma], ['local', s.local]].map(([c, id]) => (

@@ -87,6 +87,8 @@ ACOES = {
     "interrogar": lambda g, i, c: J.interrogar(g, i, c.npc, c.tipo, c.alvo),
     "revanche": lambda g, i, c: J.revanche(g, i, c.tipo == "sala"),
     "anotar": lambda g, i, c: J.anotar(g, i, c.marcas, c.texto),
+    "sair": lambda g, i, c: J.sair(g, i),
+    "encerrar": lambda g, i, c: J.encerrar(g, i),
 }
 
 
@@ -99,6 +101,8 @@ def agir(code: str, acao: str, c: Corpo, x_token: str = Header("")):
 
     def fn(g):
         i = J.achar(g, x_token)
+        if g["jogadores"][i].get("saiu"):
+            raise J.Erro("Você saiu desta partida.")
         ACOES[acao](g, i, c)
         res["visao"] = J.visao(g, i)
 
