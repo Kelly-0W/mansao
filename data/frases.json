@@ -1,0 +1,90 @@
+{
+  "tracos": {
+    "roupa": {
+      "escura": "alguém de roupa escura",
+      "clara": "alguém de roupa clara",
+      "colorida": "alguém de roupa colorida"
+    },
+    "acessorio": {
+      "luvas": "alguém de luvas",
+      "oculos": "alguém de óculos",
+      "chapeu": "alguém de chapéu"
+    },
+    "mao": {
+      "destra": "alguém que abriu a porta com a mão direita",
+      "canhota": "alguém que abriu a porta com a mão esquerda"
+    }
+  },
+  "passou_culpado": [
+    "Vi {figura}, indo para {para}.",
+    "Não deu pra ver o rosto. Era {figura}, seguindo para {para}.",
+    "Passou {figura}, na direção d{para}. Ia com pressa."
+  ],
+  "passou_inocente": [
+    "Vi {nome} indo para {para}.",
+    "{nome} passou por aqui, a caminho d{para}.",
+    "Só {nome}, saindo para {para}."
+  ],
+  "passou_ninguem": [
+    "Ninguém passou por aqui.",
+    "Daqui eu não vi ninguém passar.",
+    "Foi uma meia hora parada. Ninguém."
+  ],
+  "passou_mentira_rival": [
+    "Vi {nome} indo para {para}, olhando pros lados.",
+    "Olha... {nome} passou pra {para}. Estava muito estranho.",
+    "Não queria dizer nada, mas vi {nome} indo escondido para {para}."
+  ],
+  "fora_de_alcance": "Daqui não dá pra ver.",
+  "local_crime_inicio": [
+    "Por volta dessa hora, ouvi {som} {no}. Achei que fosse da festa.",
+    "Ouvi {som} {no}. Pode não ser nada.",
+    "Acho que escutei {som} {no}, mas a música estava alta."
+  ],
+  "local_ruido": [
+    "Por volta dessa hora, ouvi {som} {no}. Achei que fosse da festa.",
+    "Ouvi {som} {no}. Pode não ser nada.",
+    "Acho que escutei {som} {no}, mas a música estava alta."
+  ],
+  "local_passagem_culpado": [
+    "{no_cap}? Vi {figura} por lá.",
+    "Passou {figura} {no}. Não reconheci."
+  ],
+  "local_passagem_inocente": [
+    "{nome} esteve {no}.",
+    "Vi {nome} {no}, por um momento."
+  ],
+  "local_nada": [
+    "Estava tudo quieto {no}.",
+    "Não vi nem ouvi nada {no}.",
+    "{no_cap}, nada de diferente."
+  ],
+  "arma_culpado": [
+    "Vi {figura} carregando {arma}.",
+    "Tinha {figura} levando {arma} por baixo do braço."
+  ],
+  "arma_inocente": [
+    "Vi {nome} com {arma}.",
+    "{nome} estava com {arma}, sim."
+  ],
+  "arma_nada": [
+    "Não vi ninguém com {arma}.",
+    "Com {arma}? Não que eu tenha visto.",
+    "Se alguém estava com {arma}, não passou por mim."
+  ],
+  "suspeita": "Eu desconfiaria de {a}. Nunca suportou {vitima}.",
+  "suspeita_defesa": [
+    "Sei o que vão dizer. Eu não suportava {vitima}, é verdade. Mas não fui eu.",
+    "Nunca escondi que {vitima} e eu não nos dávamos. Isso não faz de mim um assassino."
+  ],
+  "extra_reforca": [
+    "{alvo}... Não posso jurar, mas isso não me sai da cabeça.",
+    "Se eu fosse você, não largava essa pista: {alvo}.",
+    "{alvo}? Faria sentido com o que senti nesta casa hoje."
+  ],
+  "extra_duvida": [
+    "{alvo}? Não sei... alguma coisa não encaixa.",
+    "Eu olharia de novo antes de apostar em {alvo}.",
+    "{alvo}? Tenho minhas dúvidas."
+  ]
+}

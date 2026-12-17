@@ -1,0 +1,14 @@
+{
+  "grade": [["jardim","cozinha","adega"],["salao","hall","biblioteca"],["varanda","escritorio","quarto"]],
+  "locais": [
+    {"id":"jardim","nome":"Jardim","o":"o Jardim","no":"no Jardim"},
+    {"id":"cozinha","nome":"Cozinha","o":"a Cozinha","no":"na Cozinha"},
+    {"id":"adega","nome":"Adega","o":"a Adega","no":"na Adega"},
+    {"id":"salao","nome":"Salão de Dança","o":"o Salão de Dança","no":"no Salão de Dança"},
+    {"id":"hall","nome":"Hall","o":"o Hall","no":"no Hall"},
+    {"id":"biblioteca","nome":"Biblioteca","o":"a Biblioteca","no":"na Biblioteca"},
+    {"id":"varanda","nome":"Varanda","o":"a Varanda","no":"na Varanda"},
+    {"id":"escritorio","nome":"Escritório","o":"o Escritório","no":"no Escritório"},
+    {"id":"quarto","nome":"Quarto","o":"o Quarto","no":"no Quarto"}
+  ]
+}

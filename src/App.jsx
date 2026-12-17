@@ -1,0 +1,530 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, escutar } from './api.js'
+import Imagem from './Imagem.jsx'
+import npcs from '../data/npcs.json'
+import armas from '../data/armas.json'
+import mapa from '../data/mapa.json'
+import regras from '../data/regras.json'
+
+const porId = (l) => Object.fromEntries(l.map((x) => [x.id, x]))
+const NPC = porId(npcs), ARMA = porId(armas), LOCAL = porId(mapa.locais)
+const CAT = {
+  suspeito: { titulo: 'Suspeitos', pasta: 'retratos', mapa: NPC, rotulo: 'Suspeito' },
+  arma: { titulo: 'Armas', pasta: 'armas', mapa: ARMA, rotulo: 'Arma' },
+  local: { titulo: 'Locais', pasta: 'locais', mapa: LOCAL, rotulo: 'Local' },
+}
+const opcoes = (cat, v) => Object.values(CAT[cat].mapa).filter((x) => cat !== 'suspeito' || x.id !== v.vitima)
+const nomeDe = (chave) => { const [c, id] = chave.split(':'); return CAT[c].mapa[id].nome }
+
+function lerSessao() {
+  try { return JSON.parse(localStorage.getItem('mansao')) } catch { return null }
+}
+function gravarSessao(s) {
+  try { s ? localStorage.setItem('mansao', JSON.stringify(s)) : localStorage.removeItem('mansao') } catch { /* sem storage */ }
+}
+
+function hora(rodada) {
+  const [h, m] = regras.hora_inicial.split(':').map(Number)
+  const t = h * 60 + m + (rodada - 1) * regras.minutos_por_rodada
+  return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}h${String(t % 60).padStart(2, '0')}`
+}
+
+export default function App() {
+  const [sessao, setSessao] = useState(lerSessao)
+  const [v, setV] = useState(null)
+  const [erro, setErro] = useState('')
+  const [aba, setAba] = useState('jogo')
+  const [ocupado, setOcupado] = useState(false)
+  const seq = useRef(0)
+
+  const atualizar = useCallback(async () => {
+    if (!sessao) return
+    const n = ++seq.current
+    try {
+      const d = await api.ver(sessao)
+      if (n === seq.current) setV(d)
+    } catch (e) {
+      if (/não encontrada|não está nesta sala/.test(e.message)) { gravarSessao(null); setSessao(null); setErro(e.message) }
+    }
+  }, [sessao])
+
+  useEffect(() => {
+    if (!sessao) return
+    atualizar()
+    return escutar(sessao.codigo, atualizar)
+  }, [sessao, atualizar])
+
+  async function agir(acao, corpo) {
+    setOcupado(true); setErro('')
+    try {
+      const d = await api.agir(sessao, acao, corpo)
+      seq.current++
+      setV(d)
+    } catch (e) { setErro(e.message); atualizar() }
+    setOcupado(false)
+  }
+
+  function entrou(s) { gravarSessao(s); setErro(''); setV(null); setAba('jogo'); setSessao(s) }
+  function sair() { gravarSessao(null); setSessao(null); setV(null); setErro('') }
+
+  if (!sessao) return <Inicio entrou={entrou} aviso={erro} />
+  if (!v) return <main className="centro"><p>Abrindo a mansão…</p><button className="link" onClick={sair}>Voltar ao início</button></main>
+  if (v.fase === 'lobby') return <Lobby v={v} codigo={sessao.codigo} agir={agir} erro={erro} sair={sair} />
+
+  const comMao = aba === 'jogo' && (v.fase === 'turno' || v.fase === 'resposta')
+  return (
+    <div className={'app' + (comMao ? ' com-mao' : '')}>
+      <Cenario />
+      <header>
+        <div><b>{hora(v.fase === 'turno' || v.fase === 'resposta' ? v.rodada : v.rodada + 1)}</b> · rodada {v.rodada}</div>
+        <div>{v.baralho} {v.baralho === 1 ? 'carta' : 'cartas'} no baralho</div>
+        <div className="cod">{sessao.codigo}</div>
+      </header>
+      {erro && <div className="erro" onClick={() => setErro('')}>{erro}</div>}
+      <main>
+        {aba === 'jogo' && <Jogo v={v} agir={agir} ocupado={ocupado} sair={sair} verMapa={() => setAba('mansao')} />}
+        {aba === 'diario' && <div className="folha"><Diario v={v} /></div>}
+        <div hidden={aba !== 'bloquinho'}><div className="folha caderno"><Bloquinho v={v} sessao={sessao} depois={atualizar} /></div></div>
+        {aba === 'mansao' && <div className="folha"><Mansao v={v} /></div>}
+      </main>
+      {comMao && <Mao v={v} agir={agir} ocupado={ocupado} />}
+      <nav>
+        {[['jogo', 'Mesa'], ['diario', 'Diário'], ['bloquinho', 'Bloquinho'], ['mansao', 'Mansão']].map(([id, t]) => (
+          <button key={id} className={aba === id ? 'on' : ''} onClick={() => setAba(id)}>{t}</button>
+        ))}
+      </nav>
+    </div>
+  )
+}
+
+function useImagem(caminho) {
+  const [src, setSrc] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    setSrc(null)
+    ;(async () => {
+      for (const e of ['webp', 'png', 'jpg']) {
+        const u = `/img/${caminho}.${e}`
+        const ok = await new Promise((r) => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = u })
+        if (!vivo) return
+        if (ok) { setSrc(u); return }
+      }
+    })()
+    return () => { vivo = false }
+  }, [caminho])
+  return src
+}
+
+function useDeitado() {
+  const q = '(orientation: landscape)'
+  const [d, setD] = useState(() => matchMedia(q).matches)
+  useEffect(() => {
+    const m = matchMedia(q), f = () => setD(m.matches)
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [])
+  return d
+}
+
+function Cenario() {
+  const src = useImagem(useDeitado() ? 'telas/mesa' : 'telas/mesa-celular')
+  return (
+    <div className={'cenario' + (src ? ' com-arte' : '')} style={src ? { backgroundImage: `url(${src})` } : undefined}>
+      {!src && <><i className="lareira" /><i className="abajur" /><i className="tampo" /></>}
+    </div>
+  )
+}
+
+function Inicio({ entrou, aviso }) {
+  const [nome, setNome] = useState('')
+  const [cod, setCod] = useState(() => new URLSearchParams(location.search).get('sala') || '')
+  const [erro, setErro] = useState(aviso)
+  const [ocupado, setOcupado] = useState(false)
+  async function ir(f) {
+    setOcupado(true); setErro('')
+    try { entrou(await f()) } catch (e) { setErro(e.message); setOcupado(false) }
+  }
+  return (
+    <main className="inicio">
+      <Imagem caminho="telas/capa" rotulo="capa" forma="capa" />
+      <h1>Meia-Noite<br />na Mansão</h1>
+      <p className="sub">Um jogo de dedução para 3 a 8 detetives</p>
+      <label>Seu nome<input value={nome} maxLength={20} onChange={(e) => setNome(e.target.value)} /></label>
+      <button disabled={ocupado} onClick={() => ir(() => api.criar(nome))}>Criar sala</button>
+      <div className="ou">ou entre em uma</div>
+      <label>Código da sala<input value={cod} maxLength={5} autoCapitalize="characters" onChange={(e) => setCod(e.target.value.toUpperCase())} /></label>
+      <button className="sec" disabled={ocupado || cod.length !== 5} onClick={() => ir(() => api.entrar(cod, nome))}>Entrar</button>
+      {erro && <div className="erro">{erro}</div>}
+    </main>
+  )
+}
+
+function Lobby({ v, codigo, agir, erro, sair }) {
+  const [copiado, setCopiado] = useState(false)
+  async function copiar() {
+    try { await navigator.clipboard.writeText(`${location.origin}/?sala=${codigo}`); setCopiado(true) } catch { /* */ }
+  }
+  return (
+    <main className="inicio">
+      <Imagem caminho="telas/sala" rotulo="sala de espera" forma="larga" />
+      <p className="sub">Código da sala</p>
+      <div className="codigao">{codigo}</div>
+      <button className="sec" onClick={copiar}>{copiado ? 'Link copiado' : 'Copiar link de convite'}</button>
+      <h3>Detetives ({v.jogadores.length}/{regras.max_jogadores})</h3>
+      <ul className="lista">{v.jogadores.map((j, i) => <li key={i}>{j.nome}{i === v.eu ? ' (você)' : ''}</li>)}</ul>
+      {v.eu === 0
+        ? <button disabled={v.jogadores.length < regras.min_jogadores} onClick={() => agir('iniciar')}>
+            {v.jogadores.length < regras.min_jogadores ? `Faltam ${regras.min_jogadores - v.jogadores.length} para começar` : 'Começar partida'}
+          </button>
+        : <p>Esperando {v.jogadores[0].nome} começar…</p>}
+      {erro && <div className="erro">{erro}</div>}
+      <button className="link" onClick={sair}>Voltar ao início</button>
+    </main>
+  )
+}
+
+function Escolha({ v, titulo, aviso, acao, perigo, ocupado, confirmar, fechar }) {
+  const [t, setT] = useState({})
+  const [aberta, setAberta] = useState('suspeito')
+  const ok = t.suspeito && t.arma && t.local
+  function pegar(c, id) {
+    const n = { ...t, [c]: id }
+    setT(n)
+    setAberta(['suspeito', 'arma', 'local'].find((k) => !n[k]) || null)
+  }
+  return (
+    <div className={'escolha' + (perigo ? ' acusando' : '')}>
+      <div className="bilhete"><b>{titulo}</b><span>{aviso}</span></div>
+      <div className="lugares">{['suspeito', 'arma', 'local'].map((c) => (
+        <button key={c} data-lugar={c} className={'lugar' + (aberta === c ? ' aberto' : '') + (t[c] ? ' cheio' : '')} onClick={() => setAberta(c)}>
+          {t[c] ? <><b>{CAT[c].mapa[t[c]].nome}</b><Imagem key={t[c]} caminho={`${CAT[c].pasta}/${t[c]}`} rotulo="" /></> : <span>{CAT[c].rotulo}</span>}
+        </button>))}</div>
+      {aberta ? <div className="opcoes">{opcoes(aberta, v).map((o) => (
+        <button key={o.id} data-opcao={o.id} className={'mini-carta' + (t[aberta] === o.id ? ' sel' : '')} onClick={() => pegar(aberta, o.id)}>
+          <Imagem caminho={`${CAT[aberta].pasta}/${o.id}`} rotulo="" /><b>{o.nome}</b>
+        </button>))}</div>
+        : <p className="dica centrada">Toque numa carta da mesa para trocar.</p>}
+      <div className="acoes">
+        <button className={perigo ? 'perigo' : ''} disabled={!ok || ocupado} onClick={() => confirmar(t)}>{acao}</button>
+        <button className="sec" onClick={fechar}>Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
+function Palpite({ v, agir, ocupado }) {
+  const [aberto, setAberto] = useState(false)
+  return (
+    <>
+      <button className="perigo" onClick={() => setAberto(true)}>Fazer palpite final</button>
+      {aberto && <Escolha v={v} perigo titulo="Acusação" acao="Confirmar acusação" ocupado={ocupado}
+        aviso="Coloque as três cartas na mesa. Se errar, você não pergunta, não interroga e não palpita mais."
+        fechar={() => setAberto(false)} confirmar={(t) => { agir('palpite', t); setAberto(false) }} />}
+    </>
+  )
+}
+
+function Tabuleiro({ v, abrir }) {
+  const src = useImagem('telas/mapa')
+  return (
+    <button className="tabuleiro" onClick={abrir} aria-label="Ver o mapa da mansão">
+      <span className={'plano' + (src ? ' com-arte' : '')} style={src ? { backgroundImage: `url(${src})` } : undefined}>
+        {mapa.grade.flat().map((id) => {
+          const n = npcs.find((x) => x.posto === id)
+          return <span key={id}><b>{LOCAL[id].nome}</b><small>{n ? (n.id === v.vitima ? `${n.nome} †` : n.nome) : ''}</small></span>
+        })}
+      </span>
+    </button>
+  )
+}
+
+function Jogo({ v, agir, ocupado, sair, verMapa }) {
+  const eu = v.jogadores[v.eu]
+  let conteudo, vez = null, mesa = false
+  if (v.fase === 'fim') conteudo = <Fim v={v} sair={sair} />
+  else if (v.fase === 'interrogatorio') { vez = 'Interrogatório'; conteudo = <Interrogatorio key={v.rodada} v={v} agir={agir} ocupado={ocupado} /> }
+  else if (v.fase === 'ultima') { vez = 'Última chance'; conteudo = !eu.ativo || v.ja_palpitei
+    ? <div className="caixa"><h2>Última chance</h2><p>Esperando: {v.faltam.join(', ')}</p></div>
+    : <div className="caixa"><h2>Última chance</h2><p>Todos decidem ao mesmo tempo. Se ninguém acertar, o assassino foge.</p>
+        <Palpite v={v} agir={agir} ocupado={ocupado} />
+        <button className="sec" disabled={ocupado} onClick={() => agir('palpite')}>Não vou palpitar</button></div> }
+  else {
+    mesa = true
+    vez = v.vez === v.eu ? 'Sua vez' : `Vez de ${v.jogadores[v.vez].nome}`
+    if (v.fase === 'resposta') conteudo = <Resposta v={v} agir={agir} ocupado={ocupado} />
+    else if (v.vez === v.eu) conteudo = <MeuTurno key={v.rodada} v={v} agir={agir} ocupado={ocupado} />
+    else conteudo = <p className="bilhete solto">Acompanhe as perguntas e vá marcando o bloquinho.</p>
+  }
+  return (
+    <>
+      <div className="hud">
+        <div className="bilhete vitima">
+          <Imagem caminho={`retratos/${v.vitima}`} rotulo={NPC[v.vitima].nome} forma="mini" />
+          <div><small>Vítima</small><b>{NPC[v.vitima].nome}</b></div>
+        </div>
+        {vez && <div className="bilhete turno">{vez}</div>}
+      </div>
+      {!eu.ativo && v.fase !== 'fim' && <p className="bilhete solto">Você errou o palpite. Continue na mesa para mostrar suas cartas.</p>}
+      {mesa && <Tabuleiro v={v} abrir={verMapa} />}
+      {conteudo}
+      {mesa && v.log.length > 0 && <p className="ultimo">{v.log.at(-1)}</p>}
+    </>
+  )
+}
+
+function MeuTurno({ v, agir, ocupado }) {
+  const [aberto, setAberto] = useState(false)
+  return (
+    <div className="comandos">
+      {!v.perguntou
+        ? <button onClick={() => setAberto(true)}>Perguntar à mesa</button>
+        : <p className="bilhete solto">Pergunta feita.{v.vistos.length > 0 && <> Última carta que te mostraram: <b>{nomeDe(v.vistos.at(-1).carta)}</b> ({v.vistos.at(-1).de}).</>}</p>}
+      <div className="par">
+        <button className="sec" disabled={ocupado} onClick={() => agir('passar')}>Passar a vez</button>
+        <Palpite v={v} agir={agir} ocupado={ocupado} />
+      </div>
+      {aberto && !v.perguntou && <Escolha v={v} titulo="Pergunta à mesa" acao="Perguntar" ocupado={ocupado}
+        aviso="Coloque na mesa um suspeito, uma arma e um local."
+        fechar={() => setAberto(false)} confirmar={(t) => { agir('perguntar', t); setAberto(false) }} />}
+    </div>
+  )
+}
+
+function Resposta({ v, agir, ocupado }) {
+  const p = v.pergunta
+  const minha = p.responde === v.eu
+  return (
+    <div className="bilhete pergunta-mesa">
+      <b>{minha ? `${v.jogadores[v.vez].nome} perguntou a você` : `${v.jogadores[v.vez].nome} perguntou`}</b>
+      <span className="pergunta">{NPC[p.suspeito].nome} · {ARMA[p.arma].nome} · {LOCAL[p.local].nome}</span>
+      {!minha && <span>Esperando {v.jogadores[p.responde].nome} responder…</span>}
+      {minha && (v.uteis?.length
+        ? <span>Toque numa carta que brilha e aperte Mostrar.</span>
+        : <><span>Você não tem nenhuma dessas cartas.</span>
+            <button disabled={ocupado} onClick={() => agir('responder')}>Não posso ajudar</button></>)}
+      {minha && v.uteis?.length > 0 && <button className="sec" disabled={ocupado} onClick={() => agir('responder')}>Não posso ajudar</button>}
+    </div>
+  )
+}
+
+function textoPergunta(r) {
+  if (r.tipo === 'passou') return 'Quem você viu passar?'
+  if (r.tipo === 'suspeita') return 'Você suspeita de alguém?'
+  if (r.tipo === 'local') return `Ouviu ou viu algo ${LOCAL[r.alvo].no}?`
+  if (r.tipo === 'arma') return `Viu alguém com ${ARMA[r.alvo].frase}?`
+  return `O que sabe sobre ${nomeDe(r.alvo)}?`
+}
+
+function Interrogatorio({ v, agir, ocupado }) {
+  const [npc, setNpc] = useState('')
+  const [tipo, setTipo] = useState('')
+  const eu = v.jogadores[v.eu]
+  const ultima = [...v.respostas].reverse().find((r) => r.rodada === v.rodada)
+  if (!eu.ativo || v.ja_interroguei) return (
+    <div className="cena">
+      {ultima && <>
+        <div className="balao"><small>{textoPergunta(ultima)}</small><p>{ultima.texto}</p></div>
+        <div className="npc"><Imagem caminho={`retratos/${ultima.npc}`} rotulo={NPC[ultima.npc].nome} /><b>{NPC[ultima.npc].nome}</b></div>
+        <p className="dica centrada">Só você viu essa resposta. Conte o que quiser.</p>
+      </>}
+      <p className="bilhete solto">Esperando: {v.faltam.join(', ')}</p>
+    </div>
+  )
+  if (!npc) return (
+    <div className="caixa">
+      <h2>Quem você quer interrogar?</h2>
+      <div className="retratos">{opcoes('suspeito', v).map((n) => (
+        <button key={n.id} data-npc={n.id} onClick={() => setNpc(n.id)}>
+          <Imagem caminho={`retratos/${n.id}`} rotulo={n.nome} />
+          <b>{n.nome}</b><small>{LOCAL[n.posto].nome}</small>
+        </button>))}</div>
+    </div>
+  )
+  const perguntar = (t, alvo) => agir('interrogar', { npc, tipo: t, alvo: alvo || null })
+  const precisa = tipo === 'local' || tipo === 'arma'
+  return (
+    <div className="cena">
+      <div className="balao"><p>{precisa ? (tipo === 'local' ? 'Sobre qual lugar?' : 'Sobre qual arma?') : 'O que quer saber, detetive?'}</p></div>
+      <div className="npc"><Imagem key={npc} caminho={`retratos/${npc}`} rotulo={NPC[npc].nome} /><b>{NPC[npc].nome}</b></div>
+      {precisa ? <div className="falas duas">
+        {opcoes(tipo, v).map((o) => <button key={o.id} disabled={ocupado} onClick={() => perguntar(tipo, o.id)}>{o.nome}</button>)}
+      </div> : <div className="falas">
+        <button data-tipo="passou" disabled={ocupado} onClick={() => perguntar('passou')}>Quem você viu passar?</button>
+        <button onClick={() => setTipo('local')}>Ouviu ou viu algo em…</button>
+        <button onClick={() => setTipo('arma')}>Viu alguém com…</button>
+        <button disabled={ocupado} onClick={() => perguntar('suspeita')}>Você suspeita de alguém?</button>
+        {(v.extras || []).map((e) => <button key={e} disabled={ocupado} onClick={() => perguntar('extra', e)}>O que sabe sobre {nomeDe(e)}?</button>)}
+      </div>}
+      <button className="link" onClick={() => (precisa ? setTipo('') : setNpc(''))}>Voltar</button>
+    </div>
+  )
+}
+
+function Fala({ r }) {
+  return (
+    <div className="fala">
+      <Imagem caminho={`retratos/${r.npc}`} rotulo={NPC[r.npc].nome} forma="mini" />
+      <div><small>{hora(r.rodada + 1)} · {NPC[r.npc].nome} · {textoPergunta(r)}</small><p>{r.texto}</p></div>
+    </div>
+  )
+}
+
+const SIGLA = { suspeito: '♟', arma: '†', local: '⌂' }
+
+function Mao({ v, agir, ocupado }) {
+  const [sel, setSel] = useState(null)
+  const respondendo = v.fase === 'resposta' && v.pergunta.responde === v.eu
+  const uteis = (respondendo && v.uteis) || []
+  const ordem = Object.keys(CAT)
+  const mao = [...v.mao].sort((a, b) => ordem.indexOf(a.split(':')[0]) - ordem.indexOf(b.split(':')[0]))
+  if (!mao.length) return null
+  return (
+    <>
+      <MaosArte />
+      {sel && <div className="mao-fundo" onClick={() => setSel(null)} />}
+      <div className="mao" style={{ '--n': mao.length }}>
+        {mao.map((c, i) => {
+          const [cat, id] = c.split(':')
+          const desvio = i - (mao.length - 1) / 2
+          return (
+            <button key={c} data-carta={c} aria-label={nomeDe(c)}
+              className={`naipe ${cat}${sel === c ? ' sel' : ''}${uteis.includes(c) ? ' util' : ''}${respondendo && !uteis.includes(c) ? ' apagada' : ''}`}
+              style={{ '--giro': `${desvio * Math.min(4, 24 / mao.length)}deg`, '--desce': `${Math.abs(desvio) * Math.min(3, 16 / mao.length)}px` }}
+              onClick={() => setSel(sel === c ? null : c)}>
+              <span className="canto"><i>{SIGLA[cat]}</i>{nomeDe(c)}</span>
+              <Imagem caminho={`${CAT[cat].pasta}/${id}`} rotulo="" />
+              <span className="nome">{nomeDe(c)}</span>
+              <small>{CAT[cat].rotulo}</small>
+            </button>
+          )
+        })}
+      </div>
+      {sel && uteis.includes(sel) && (
+        <button className="mostrar" disabled={ocupado} onClick={() => { agir('responder', { carta: sel }); setSel(null) }}>
+          Mostrar {nomeDe(sel)}
+        </button>
+      )}
+    </>
+  )
+}
+
+function MaosArte() {
+  const e = useImagem('telas/mao-esquerda'), d = useImagem('telas/mao-direita')
+  return <>{e && <img className="mao-arte esq" src={e} alt="" />}{d && <img className="mao-arte dir" src={d} alt="" />}</>
+}
+
+function Diario({ v }) {
+  return (
+    <>
+      <h3>Mesa</h3>
+      <ul className="lista">{v.jogadores.map((j, i) => (
+        <li key={i} className={j.ativo ? '' : 'fora'}>
+          {j.nome}{i === v.eu ? ' (você)' : ''} <span>{j.cartas} {j.cartas === 1 ? 'carta' : 'cartas'}</span>
+        </li>))}</ul>
+      <div className="vitima baralho">
+        <Imagem caminho="cartas/verso" rotulo="verso" forma="mini" />
+        <div><small>Baralho</small><b>{v.baralho} {v.baralho === 1 ? 'carta restante' : 'cartas restantes'}</b></div>
+      </div>
+      <h3>Cartas que te mostraram</h3>
+      {v.vistos.length ? <ul className="lista">{v.vistos.map((x, i) => <li key={i}>{nomeDe(x.carta)} <span>de {x.de}</span></li>)}</ul> : <p className="dica">Nenhuma ainda.</p>}
+      <h3>Seus interrogatórios</h3>
+      {v.respostas.length ? v.respostas.map((r, i) => <Fala key={i} r={r} />) : <p className="dica">O primeiro interrogatório é às 22h30.</p>}
+      <h3>O que aconteceu</h3>
+      <ul className="log">{[...v.log].reverse().map((l, i) => <li key={v.log.length - i}>{l}</li>)}</ul>
+    </>
+  )
+}
+
+const CICLO = [undefined, 'descartado', 'suspeito', 'duvida']
+const SIMBOLO = { descartado: '✕', suspeito: '!', duvida: '?' }
+
+function Bloquinho({ v, sessao, depois }) {
+  const chave = 'mansao-notas-' + sessao.codigo + '-' + v.eu
+  const [notas, setNotas] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(chave)) || v.notas } catch { return v.notas }
+  })
+  const [estado, setEstado] = useState('')
+  const fila = useRef(Promise.resolve())
+  const timer = useRef()
+  const faseAtual = useRef(v.fase)
+  faseAtual.current = v.fase
+
+  function mudar(n) {
+    setNotas(n)
+    try { localStorage.setItem(chave, JSON.stringify(n)) } catch { /* */ }
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      fila.current = fila.current.then(async () => {
+        try {
+          await api.agir(sessao, 'anotar', n)
+          setEstado('')
+          if (faseAtual.current === 'interrogatorio') depois()
+        } catch { setEstado('Não consegui salvar no servidor. Suas anotações estão guardadas neste aparelho.') }
+      })
+    }, 500)
+  }
+  function tocar(k) {
+    const prox = CICLO[(CICLO.indexOf(notas.marcas[k]) + 1) % CICLO.length]
+    const marcas = { ...notas.marcas }
+    if (prox) marcas[k] = prox; else delete marcas[k]
+    mudar({ ...notas, marcas })
+  }
+  return (
+    <>
+      <p className="dica">Toque para alternar: vazio, ✕ descartado, ! suspeito, ? dúvida.</p>
+      {Object.keys(CAT).map((c) => <section key={c}>
+        <h3>{CAT[c].titulo}</h3>
+        <div className="grade">{opcoes(c, v).map((o) => {
+          const k = `${c}:${o.id}`, m = notas.marcas[k]
+          return <button key={k} data-k={k} className={'item ' + (m || '')} onClick={() => tocar(k)}>
+            <span>{o.nome}</span><i>{SIMBOLO[m] || ''}</i>
+          </button>
+        })}</div>
+      </section>)}
+      <h3>Anotações</h3>
+      <textarea rows={6} value={notas.texto} maxLength={4000} onChange={(e) => mudar({ ...notas, texto: e.target.value })} />
+      {estado && <p className="aviso">{estado}</p>}
+    </>
+  )
+}
+
+const ACESS = { luvas: 'luvas', oculos: 'óculos', chapeu: 'chapéu' }
+function Mansao({ v }) {
+  return (
+    <>
+      <h3>Mapa</h3>
+      <Imagem caminho="telas/mapa" rotulo="mapa da mansão" />
+      <div className="mapa">{mapa.grade.flat().map((id) => {
+        const n = npcs.find((x) => x.posto === id)
+        return <div key={id}><b>{LOCAL[id].nome}</b><small>{n ? (n.id === v.vitima ? `${n.nome} †` : n.nome) : '—'}</small></div>
+      })}</div>
+      <p className="dica">Cada pessoa percebe o próprio posto e os cômodos colados nele (cima, baixo, esquerda e direita).</p>
+      <h3>Quem estava na festa</h3>
+      {npcs.map((n) => <div key={n.id} className={'ficha' + (n.id === v.vitima ? ' morta' : '')}>
+        <Imagem caminho={`retratos/${n.id}`} rotulo={n.nome} />
+        <div>
+          <b>{n.nome}{n.id === v.vitima ? ' (vítima)' : ''}</b> <small>{n.papel} · {LOCAL[n.posto].nome}</small>
+          <p>Roupa {n.roupa}{n.cor ? ` (${n.cor})` : ''} · {ACESS[n.acessorio]} · {n.mao}</p>
+          <p>Rival: <b>{NPC[n.rival].nome}</b>. {n.intriga}</p>
+        </div>
+      </div>)}
+    </>
+  )
+}
+
+function Fim({ v, sair }) {
+  const venceu = v.vencedores.length > 0
+  const s = v.solucao
+  return (
+    <div className="caixa fim">
+      <Imagem caminho={`telas/${venceu ? 'vitoria' : 'derrota'}`} rotulo={venceu ? 'vitória' : 'derrota'} forma="larga" />
+      <h2>{venceu ? 'Caso resolvido' : 'O assassino fugiu'}</h2>
+      {venceu && <p>{v.vencedores.join(' e ')} {v.vencedores.length > 1 ? 'descobriram' : 'descobriu'} a verdade.</p>}
+      <div className="cartas tres">
+        {[['suspeito', s.suspeito], ['arma', s.arma], ['local', s.local]].map(([c, id]) => (
+          <div key={c} className="carta"><Imagem caminho={`${CAT[c].pasta}/${id}`} rotulo={CAT[c].mapa[id].nome} /><b>{CAT[c].mapa[id].nome}</b></div>))}
+      </div>
+      <button onClick={sair}>Jogar outra partida</button>
+    </div>
+  )
+}

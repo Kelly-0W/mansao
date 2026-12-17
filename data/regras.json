@@ -1,0 +1,13 @@
+{
+  "min_jogadores": 3,
+  "max_jogadores": 8,
+  "cartas_iniciais": {"3": 2, "4": 2, "5": 2, "6": 1, "7": 1, "8": 1},
+  "cartas_por_rodada": 1,
+  "distribuir_a_cada_rodadas": 1,
+  "rodadas_interrogatorio": [3, 6, 9],
+  "minutos_por_rodada": 10,
+  "hora_inicial": "22:00",
+  "chance_mentir_sobre_rival": 0.35,
+  "chance_impressao_correta": 0.75,
+  "inocentes_circulando_por_periodo": 3
+}
