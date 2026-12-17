@@ -189,3 +189,18 @@ button.link { background:none; border:0; color:var(--fraco); text-decoration:und
   .plano { width:min(80%, 400px); aspect-ratio:16/10; }
 }
 @media (prefers-reduced-motion: reduce) { .cenario .lareira, .balao { animation:none; } .lugar { transition:none; } }
+
+/* imagem dentro da carta: desconta a faixa do nome lateral */
+.naipe .img, .naipe .img.quadrada { width:auto; align-self:stretch; min-width:0; margin-left:14px; }
+.naipe .nome, .naipe small { margin-left:14px; min-width:0; overflow-wrap:anywhere; }
+
+/* mãos encostadas nas pontas do leque */
+.maos-arte { display:contents; --area:min(100vw - 28px, 492px); --leque:min(var(--area), 96px + (var(--n) - 1) * 62px); --mao-w:min(34vw, 190px); --pega:calc(var(--mao-w) * .2); }
+.mao-arte.esq { left:max(calc(var(--mao-w) * -.45), calc(50% - var(--leque) / 2 - var(--mao-w) + var(--pega))); }
+.mao-arte.dir { right:max(calc(var(--mao-w) * -.45), calc(50% - var(--leque) / 2 - var(--mao-w) + var(--pega))); }
+
+/* tela inicial */
+.inicio form { display:flex; flex-direction:column; gap:12px; }
+.modos { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; background:var(--painel); border:1px solid var(--linha); border-radius:10px; margin-top:6px; }
+.modos button { background:transparent; border-color:transparent; color:var(--fraco); padding:9px 4px; font-size:.92rem; }
+.modos button.on { background:#3b2a33; color:var(--ouro); }

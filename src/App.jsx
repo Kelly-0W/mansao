@@ -36,6 +36,8 @@ export default function App() {
   const [aba, setAba] = useState('jogo')
   const [ocupado, setOcupado] = useState(false)
   const seq = useRef(0)
+  const partida = v?.partida
+  useEffect(() => { setAba('jogo') }, [partida])
 
   const atualizar = useCallback(async () => {
     if (!sessao) return
@@ -82,9 +84,9 @@ export default function App() {
       </header>
       {erro && <div className="erro" onClick={() => setErro('')}>{erro}</div>}
       <main>
-        {aba === 'jogo' && <Jogo v={v} agir={agir} ocupado={ocupado} sair={sair} verMapa={() => setAba('mansao')} />}
+        {aba === 'jogo' && <Jogo key={'jogo-' + v.partida} v={v} agir={agir} ocupado={ocupado} sair={sair} verMapa={() => setAba('mansao')} />}
         {aba === 'diario' && <div className="folha"><Diario v={v} /></div>}
-        <div hidden={aba !== 'bloquinho'}><div className="folha caderno"><Bloquinho v={v} sessao={sessao} depois={atualizar} /></div></div>
+        <div key={'notas-' + v.partida} hidden={aba !== 'bloquinho'}><div className="folha caderno"><Bloquinho v={v} sessao={sessao} depois={atualizar} /></div></div>
         {aba === 'mansao' && <div className="folha"><Mansao v={v} /></div>}
       </main>
       {comMao && <Mao v={v} agir={agir} ocupado={ocupado} />}
@@ -136,24 +138,38 @@ function Cenario() {
 }
 
 function Inicio({ entrou, aviso }) {
-  const [nome, setNome] = useState('')
-  const [cod, setCod] = useState(() => new URLSearchParams(location.search).get('sala') || '')
+  const convite = new URLSearchParams(location.search).get('sala') || ''
+  const [modo, setModo] = useState(convite ? 'entrar' : 'criar')
+  const [nome, setNome] = useState(() => {
+    try { return localStorage.getItem('mansao-nome') || '' } catch { return '' }
+  })
+  const [cod, setCod] = useState(convite.toUpperCase())
   const [erro, setErro] = useState(aviso)
   const [ocupado, setOcupado] = useState(false)
-  async function ir(f) {
+  async function enviar(e) {
+    e.preventDefault()
     setOcupado(true); setErro('')
-    try { entrou(await f()) } catch (e) { setErro(e.message); setOcupado(false) }
+    try {
+      const s = modo === 'criar' ? await api.criar(nome) : await api.entrar(cod, nome)
+      try { localStorage.setItem('mansao-nome', nome.trim()) } catch { /* sem storage */ }
+      entrou(s)
+    } catch (x) { setErro(x.message); setOcupado(false) }
   }
   return (
     <main className="inicio">
       <Imagem caminho="telas/capa" rotulo="capa" forma="capa" />
       <h1>Meia-Noite<br />na Mansão</h1>
       <p className="sub">Um jogo de dedução para 3 a 8 detetives</p>
-      <label>Seu nome<input value={nome} maxLength={20} onChange={(e) => setNome(e.target.value)} /></label>
-      <button disabled={ocupado} onClick={() => ir(() => api.criar(nome))}>Criar sala</button>
-      <div className="ou">ou entre em uma</div>
-      <label>Código da sala<input value={cod} maxLength={5} autoCapitalize="characters" onChange={(e) => setCod(e.target.value.toUpperCase())} /></label>
-      <button className="sec" disabled={ocupado || cod.length !== 5} onClick={() => ir(() => api.entrar(cod, nome))}>Entrar</button>
+      <div className="modos">
+        {[['criar', 'Criar sala'], ['entrar', 'Entrar numa sala']].map(([id, t]) => (
+          <button key={id} type="button" className={modo === id ? 'on' : ''} onClick={() => { setModo(id); setErro('') }}>{t}</button>
+        ))}
+      </div>
+      <form onSubmit={enviar}>
+        <label>Seu nome<input name="nome" value={nome} maxLength={20} onChange={(e) => setNome(e.target.value)} /></label>
+        {modo === 'entrar' && <label>Código da sala<input name="codigo" value={cod} maxLength={5} autoCapitalize="characters" onChange={(e) => setCod(e.target.value.toUpperCase())} /></label>}
+        <button disabled={ocupado || !nome.trim() || (modo === 'entrar' && cod.length !== 5)}>{modo === 'criar' ? 'Criar sala' : 'Entrar'}</button>
+      </form>
       {erro && <div className="erro">{erro}</div>}
     </main>
   )
@@ -239,9 +255,11 @@ function Tabuleiro({ v, abrir }) {
 }
 
 function Jogo({ v, agir, ocupado, sair, verMapa }) {
+  // key por partida: nada de escolha pela metade sobrando da partida anterior
+
   const eu = v.jogadores[v.eu]
   let conteudo, vez = null, mesa = false
-  if (v.fase === 'fim') conteudo = <Fim v={v} sair={sair} />
+  if (v.fase === 'fim') conteudo = <Fim v={v} agir={agir} ocupado={ocupado} sair={sair} />
   else if (v.fase === 'interrogatorio') { vez = 'Interrogatório'; conteudo = <Interrogatorio key={v.rodada} v={v} agir={agir} ocupado={ocupado} /> }
   else if (v.fase === 'ultima') { vez = 'Última chance'; conteudo = !eu.ativo || v.ja_palpitei
     ? <div className="caixa"><h2>Última chance</h2><p>Esperando: {v.faltam.join(', ')}</p></div>
@@ -380,7 +398,7 @@ function Mao({ v, agir, ocupado }) {
   if (!mao.length) return null
   return (
     <>
-      <MaosArte />
+      <MaosArte n={mao.length} />
       {sel && <div className="mao-fundo" onClick={() => setSel(null)} />}
       <div className="mao" style={{ '--n': mao.length }}>
         {mao.map((c, i) => {
@@ -408,9 +426,14 @@ function Mao({ v, agir, ocupado }) {
   )
 }
 
-function MaosArte() {
+function MaosArte({ n }) {
   const e = useImagem('telas/mao-esquerda'), d = useImagem('telas/mao-direita')
-  return <>{e && <img className="mao-arte esq" src={e} alt="" />}{d && <img className="mao-arte dir" src={d} alt="" />}</>
+  return (
+    <div className="maos-arte" style={{ '--n': n }}>
+      {e && <img className="mao-arte esq" src={e} alt="" />}
+      {d && <img className="mao-arte dir" src={d} alt="" />}
+    </div>
+  )
 }
 
 function Diario({ v }) {
@@ -439,7 +462,7 @@ const CICLO = [undefined, 'descartado', 'suspeito', 'duvida']
 const SIMBOLO = { descartado: '✕', suspeito: '!', duvida: '?' }
 
 function Bloquinho({ v, sessao, depois }) {
-  const chave = 'mansao-notas-' + sessao.codigo + '-' + v.eu
+  const chave = 'mansao-notas-' + sessao.codigo + '-' + v.eu + '-' + v.partida
   const [notas, setNotas] = useState(() => {
     try { return JSON.parse(localStorage.getItem(chave)) || v.notas } catch { return v.notas }
   })
@@ -512,7 +535,7 @@ function Mansao({ v }) {
   )
 }
 
-function Fim({ v, sair }) {
+function Fim({ v, agir, ocupado, sair }) {
   const venceu = v.vencedores.length > 0
   const s = v.solucao
   return (
@@ -524,7 +547,11 @@ function Fim({ v, sair }) {
         {[['suspeito', s.suspeito], ['arma', s.arma], ['local', s.local]].map(([c, id]) => (
           <div key={c} className="carta"><Imagem caminho={`${CAT[c].pasta}/${id}`} rotulo={CAT[c].mapa[id].nome} /><b>{CAT[c].mapa[id].nome}</b></div>))}
       </div>
-      <button onClick={sair}>Jogar outra partida</button>
+      {v.eu === 0 ? <>
+        <button disabled={ocupado} onClick={() => agir('revanche')}>Jogar de novo</button>
+        <button className="sec" disabled={ocupado} onClick={() => agir('revanche', { tipo: 'sala' })}>Chamar mais gente antes</button>
+      </> : <p className="dica">Esperando {v.jogadores[0].nome} começar outra partida…</p>}
+      <button className="link" onClick={sair}>Sair da sala</button>
     </div>
   )
 }

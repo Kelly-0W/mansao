@@ -85,6 +85,7 @@ ACOES = {
     "passar": lambda g, i, c: J.passar(g, i),
     "palpite": lambda g, i, c: J.palpite(g, i, c.suspeito, c.arma, c.local),
     "interrogar": lambda g, i, c: J.interrogar(g, i, c.npc, c.tipo, c.alvo),
+    "revanche": lambda g, i, c: J.revanche(g, i, c.tipo == "sala"),
     "anotar": lambda g, i, c: J.anotar(g, i, c.marcas, c.texto),
 }
 

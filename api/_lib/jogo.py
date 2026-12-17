@@ -69,6 +69,20 @@ def iniciar(g, i):
     log(g, f"{NPC[vitima]['nome']} foi assassinado(a) às 22h. A investigação começou.")
 
 
+def revanche(g, i, para_sala):
+    if g["fase"] != "fim":
+        raise Erro("A partida ainda não terminou.")
+    if i != 0:
+        raise Erro("Só quem criou a sala pode começar outra partida.")
+    jogadores = [{"token": j["token"], "nome": j["nome"], "mao": [], "ativo": True,
+                  "notas": {"marcas": {}, "texto": ""}, "vistos": [], "respostas": []} for j in g["jogadores"]]
+    partida = g.get("partida", 1) + 1
+    g.clear()
+    g.update(fase="lobby", jogadores=jogadores, log=[], partida=partida)
+    if not para_sala:
+        iniciar(g, i)
+
+
 def ativos(g):
     return [k for k, j in enumerate(g["jogadores"]) if j["ativo"]]
 
@@ -246,7 +260,7 @@ def anotar(g, i, marcas, texto):
 def visao(g, i):
     """O que o jogador i pode ver. Nada fora daqui sai do servidor."""
     j = g["jogadores"][i]
-    v = {"fase": g["fase"], "eu": i, "log": g["log"],
+    v = {"fase": g["fase"], "partida": g.get("partida", 1), "eu": i, "log": g["log"],
          "jogadores": [{"nome": x["nome"], "ativo": x["ativo"], "cartas": len(x["mao"])} for x in g["jogadores"]],
          "notas": j["notas"]}
     if g["fase"] == "lobby":
