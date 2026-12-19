@@ -26,6 +26,7 @@ class Corpo(BaseModel):
     alvo: str | None = None
     marcas: dict | None = None
     texto: str | None = None
+    modo: str | None = None
 
 
 def erro(msg, status=400):
@@ -79,7 +80,8 @@ def ver(code: str, x_token: str = Header("")):
 
 
 ACOES = {
-    "iniciar": lambda g, i, c: J.iniciar(g, i),
+    "modo": lambda g, i, c: J.escolher_modo(g, i, c.modo),
+    "iniciar": lambda g, i, c: J.iniciar(g, i, c.modo),
     "perguntar": lambda g, i, c: J.perguntar(g, i, c.suspeito, c.arma, c.local),
     "responder": lambda g, i, c: J.responder(g, i, c.carta),
     "passar": lambda g, i, c: J.passar(g, i),

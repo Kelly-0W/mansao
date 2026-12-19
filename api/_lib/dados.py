@@ -29,3 +29,10 @@ def _vizinhos():
     return out
 
 VIZINHOS = _vizinhos()
+
+
+def elenco_para(n):
+    """Elenco ativo para n jogadores: o que tem min_jogadores <= n. Locais nunca mudam (mapa fixo)."""
+    return {"npcs": [x["id"] for x in NPCS if x.get("min_jogadores", 3) <= n],
+            "armas": [x["id"] for x in ARMAS if x.get("min_jogadores", 3) <= n],
+            "locais": [l["id"] for l in MAPA["locais"]]}

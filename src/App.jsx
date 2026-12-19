@@ -13,7 +13,16 @@ const CAT = {
   arma: { titulo: 'Armas', pasta: 'armas', mapa: ARMA, rotulo: 'Arma' },
   local: { titulo: 'Locais', pasta: 'locais', mapa: LOCAL, rotulo: 'Local' },
 }
-const opcoes = (cat, v) => Object.values(CAT[cat].mapa).filter((x) => cat !== 'suspeito' || x.id !== v.vitima)
+const CHAVE = { suspeito: 'npcs', arma: 'armas', local: 'locais' }
+// Só o elenco ativo da partida (varia com o número de jogadores)
+const opcoes = (cat, v) => Object.values(CAT[cat].mapa)
+  .filter((x) => v.elenco[CHAVE[cat]].includes(x.id))
+  .filter((x) => cat !== 'suspeito' || x.id !== v.vitima)
+const npcsAtivos = (v) => npcs.filter((n) => v.elenco.npcs.includes(n.id))
+const quemNoPosto = (v, id, vazio = '') => {
+  const l = npcsAtivos(v).filter((x) => x.posto === id).map((n) => (n.id === v.vitima ? `${n.nome} †` : n.nome))
+  return l.length ? l.join(' · ') : vazio
+}
 const nomeDe = (chave) => { const [c, id] = chave.split(':'); return CAT[c].mapa[id].nome }
 
 function lerSessao() {
@@ -93,7 +102,7 @@ export default function App() {
       </header>
       {erro && <div className="erro" onClick={() => setErro('')}>{erro}</div>}
       <main>
-        {aba === 'jogo' && <Jogo key={'jogo-' + v.partida} v={v} agir={agir} ocupado={ocupado} sair={sair} deixar={deixar} verMapa={() => setAba('mansao')} />}
+        <div key={'jogo-' + v.partida} hidden={aba !== 'jogo'}><Jogo v={v} agir={agir} ocupado={ocupado} sair={sair} deixar={deixar} verMapa={() => setAba('mansao')} /></div>
         {aba === 'diario' && <div className="folha"><Diario v={v} /></div>}
         <div key={'notas-' + v.partida} hidden={aba !== 'bloquinho'}><div className="folha caderno"><Bloquinho v={v} sessao={sessao} depois={atualizar} /></div></div>
         {aba === 'mansao' && <div className="folha"><Mansao v={v} /></div>}
@@ -184,6 +193,11 @@ function Inicio({ entrou, aviso }) {
   )
 }
 
+const MODOS = [
+  { id: 'gradual', nome: 'Gradual', texto: 'As cartas chegam aos poucos, rodada a rodada.' },
+  { id: 'classico', nome: 'Clássico', texto: 'Todas as cartas são dadas no início. As que sobram ficam à vista.' },
+]
+
 function Lobby({ v, codigo, agir, erro, sair }) {
   const [copiado, setCopiado] = useState(false)
   async function copiar() {
@@ -195,6 +209,16 @@ function Lobby({ v, codigo, agir, erro, sair }) {
       <p className="sub">Código da sala</p>
       <div className="codigao">{codigo}</div>
       <button className="sec" onClick={copiar}>{copiado ? 'Link copiado' : 'Copiar link de convite'}</button>
+      <h3>Modo de jogo</h3>
+      <div className="modos">
+        {MODOS.map((m) => (
+          <button key={m.id} type="button" className={'modo' + (v.modo === m.id ? ' ativo' : '')}
+            disabled={v.eu !== 0} onClick={() => agir('modo', { modo: m.id })}>
+            <b>{m.nome}</b><small>{m.texto}</small>
+          </button>
+        ))}
+      </div>
+      {v.eu !== 0 && <p className="dica">Quem criou a sala escolhe o modo.</p>}
       <h3>Detetives ({v.jogadores.length}/{regras.max_jogadores})</h3>
       <ul className="lista">{v.jogadores.map((j, i) => <li key={i}>{j.nome}{i === v.eu ? ' (você)' : ''}</li>)}</ul>
       {v.eu === 0
@@ -255,8 +279,7 @@ function Tabuleiro({ v, abrir }) {
     <button className="tabuleiro" onClick={abrir} aria-label="Ver o mapa da mansão">
       <span className={'plano' + (src ? ' com-arte' : '')} style={src ? { backgroundImage: `url(${src})` } : undefined}>
         {mapa.grade.flat().map((id) => {
-          const n = npcs.find((x) => x.posto === id)
-          return <span key={id}><b>{LOCAL[id].nome}</b><small>{n ? (n.id === v.vitima ? `${n.nome} †` : n.nome) : ''}</small></span>
+          return <span key={id}><b>{LOCAL[id].nome}</b><small>{quemNoPosto(v, id)}</small></span>
         })}
       </span>
     </button>
@@ -487,6 +510,10 @@ function Diario({ v }) {
         <Imagem caminho="cartas/verso" rotulo="verso" forma="mini" />
         <div><small>Baralho</small><b>{v.baralho} {v.baralho === 1 ? 'carta restante' : 'cartas restantes'}</b></div>
       </div>
+      {v.reveladas.length > 0 && <>
+        <h3>Cartas reveladas do baralho</h3>
+        <ul className="lista">{v.reveladas.map((c) => <li key={c}>{nomeDe(c)} <span>{CAT[c.split(':')[0]].rotulo}</span></li>)}</ul>
+      </>}
       <h3>Cartas que te mostraram</h3>
       {v.vistos.length ? <ul className="lista">{v.vistos.map((x, i) => <li key={i}>{nomeDe(x.carta)} <span>de {x.de}</span></li>)}</ul> : <p className="dica">Nenhuma ainda.</p>}
       <h3>Seus interrogatórios</h3>
@@ -557,12 +584,11 @@ function Mansao({ v }) {
       <h3>Mapa</h3>
       <Imagem caminho="telas/mapa" rotulo="mapa da mansão" />
       <div className="mapa">{mapa.grade.flat().map((id) => {
-        const n = npcs.find((x) => x.posto === id)
-        return <div key={id}><b>{LOCAL[id].nome}</b><small>{n ? (n.id === v.vitima ? `${n.nome} †` : n.nome) : '—'}</small></div>
+        return <div key={id}><b>{LOCAL[id].nome}</b><small>{quemNoPosto(v, id, '—')}</small></div>
       })}</div>
       <p className="dica">Cada pessoa percebe o próprio posto e os cômodos colados nele (cima, baixo, esquerda e direita).</p>
       <h3>Quem estava na festa</h3>
-      {npcs.map((n) => <div key={n.id} className={'ficha' + (n.id === v.vitima ? ' morta' : '')}>
+      {npcsAtivos(v).map((n) => <div key={n.id} className={'ficha' + (n.id === v.vitima ? ' morta' : '')}>
         <Imagem caminho={`retratos/${n.id}`} rotulo={n.nome} />
         <div>
           <b>{n.nome}{n.id === v.vitima ? ' (vítima)' : ''}</b> <small>{n.papel} · {LOCAL[n.posto].nome}</small>

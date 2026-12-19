@@ -210,3 +210,9 @@ button.saida { align-self:center; margin-top:18px; font-size:.88rem; }
 .modos { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; background:var(--painel); border:1px solid var(--linha); border-radius:10px; margin-top:6px; }
 .modos button { background:transparent; border-color:transparent; color:var(--fraco); padding:9px 4px; font-size:.92rem; }
 .modos button.on { background:#3b2a33; color:var(--ouro); }
+
+.modos { display: grid; gap: 8px; width: 100%; max-width: 420px; }
+.modo { display: grid; gap: 2px; text-align: left; background: transparent; border: 1px solid #8a6d3b66; color: inherit; padding: 10px 12px; border-radius: 8px; }
+.modo small { opacity: .8; }
+.modo.ativo { border-color: #c9a24d; background: #c9a24d22; }
+.modo:disabled { opacity: .85; cursor: default; }

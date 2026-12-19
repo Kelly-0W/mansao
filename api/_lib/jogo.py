@@ -1,7 +1,7 @@
 """Regras da partida. Funções puras sobre o dict de estado; o servidor valida tudo aqui."""
 import random
 import secrets
-from .dados import ARMA, LOCAL, NPC, REGRAS
+from .dados import ARMA, LOCAL, NPC, REGRAS, elenco_para
 from . import noite as N
 
 
@@ -42,31 +42,44 @@ def log(g, msg):
     g["log"] = (g["log"] + [msg])[-80:]
 
 
-def iniciar(g, i):
+def iniciar(g, i, modo=None):
     if g["fase"] != "lobby":
         raise Erro("A partida já começou.")
     if i != 0:
         raise Erro("Só quem criou a sala pode iniciar.")
+    modo = modo if modo in ("classico", "gradual") else g.get("modo", "gradual")
     n = len(g["jogadores"])
     if n < REGRAS["min_jogadores"]:
         raise Erro(f"São necessários pelo menos {REGRAS['min_jogadores']} jogadores.")
     r = random.SystemRandom()
-    vitima = r.choice(list(NPC))
-    sol = {"suspeito": r.choice([x for x in NPC if x != vitima]),
-           "arma": r.choice(list(ARMA)), "local": r.choice(list(LOCAL))}
-    baralho = ([f"suspeito:{x}" for x in NPC if x != vitima] +
-               [f"arma:{x}" for x in ARMA] + [f"local:{x}" for x in LOCAL])
+    E = elenco_para(n)
+    vitima = r.choice(E["npcs"])
+    sol = {"suspeito": r.choice([x for x in E["npcs"] if x != vitima]),
+           "arma": r.choice(E["armas"]), "local": r.choice(E["locais"])}
+    baralho = ([f"suspeito:{x}" for x in E["npcs"] if x != vitima] +
+               [f"arma:{x}" for x in E["armas"]] + [f"local:{x}" for x in E["locais"]])
     for c, v in sol.items():
         baralho.remove(f"{c}:{v}")
     r.shuffle(baralho)
-    for _ in range(REGRAS["cartas_iniciais"][str(n)]):
-        for j in g["jogadores"]:
-            j["mao"].append(baralho.pop())
+    sobra = []
+    if modo == "classico":
+        # modo clássico: todas as cartas são dadas de uma vez; o resto que não divide por igual fica à vista
+        for _ in range(len(baralho) // n):
+            for j in g["jogadores"]:
+                j["mao"].append(baralho.pop())
+        sobra, baralho = baralho[:], []
+    else:
+        for _ in range(REGRAS["cartas_iniciais"][str(n)]):
+            for j in g["jogadores"]:
+                j["mao"].append(baralho.pop())
     seed = secrets.token_hex(16)
     g.update(fase="turno", vitima=vitima, solucao=sol, baralho=baralho, seed=seed,
-             noite=N.gerar_linha_do_tempo(seed, vitima, sol), rodada=1, vez=0,
-             pergunta=None, perguntou=False, interrogados=[], finais={}, vencedores=[])
+             noite=N.gerar_linha_do_tempo(seed, vitima, sol, E), elenco=E, inicio=0, rodada=1, vez=0,
+             pergunta=None, perguntou=False, interrogados=[], finais={}, vencedores=[],
+             reveladas=sobra, revelando=None, modo=modo)
     log(g, f"{NPC[vitima]['nome']} foi assassinado(a) às 22h. A investigação começou.")
+    if sobra:
+        log(g, "Cartas à vista (não dão para dividir por igual): " + ", ".join(_nome_carta(c) for c in sobra) + ".")
 
 
 def revanche(g, i, para_sala):
@@ -78,10 +91,19 @@ def revanche(g, i, para_sala):
                   "notas": {"marcas": {}, "texto": ""}, "vistos": [], "respostas": []}
                  for j in g["jogadores"] if not j.get("saiu")]
     partida = g.get("partida", 1) + 1
+    modo_ant = g.get("modo", "gradual")
     g.clear()
-    g.update(fase="lobby", jogadores=jogadores, log=[], partida=partida)
+    g.update(fase="lobby", jogadores=jogadores, log=[], partida=partida, modo=modo_ant)
     if not para_sala:
         iniciar(g, i)
+
+
+def escolher_modo(g, i, modo):
+    if g["fase"] != "lobby" or i != 0:
+        raise Erro("Só quem criou a sala escolhe o modo, antes de começar.")
+    if modo not in ("classico", "gradual"):
+        raise Erro("Modo inválido.")
+    g["modo"] = modo
 
 
 def ativos(g):
@@ -96,7 +118,8 @@ def minha_vez(g, i):
 
 
 def validar_trio(g, s, a, l):
-    if s not in NPC or s == g["vitima"] or a not in ARMA or l not in LOCAL:
+    E = g["elenco"]
+    if s not in E["npcs"] or s == g["vitima"] or a not in E["armas"] or l not in E["locais"]:
         raise Erro("Escolha um suspeito, uma arma e um local.")
 
 
@@ -165,29 +188,55 @@ def passar(g, i):
     _avancar(g)
 
 
+def _dist(g, k):
+    """Distância do assento k até quem abre a rodada (rodízio)."""
+    return (k - g.get("inicio", 0)) % len(g["jogadores"])
+
+
+def _abre_rodada(g):
+    """Quem abre cada rodada gira um assento: rodada 1 = assento 0, rodada 2 = assento 1, ..."""
+    g["inicio"] = 0  # rodízio testado e desligado
+    return min(ativos(g), key=lambda k: _dist(g, k))
+
+
 def _avancar(g):
     g["perguntou"] = False
     g["pergunta"] = None
-    depois = [k for k in ativos(g) if k > g["vez"]]
+    depois = [k for k in ativos(g) if _dist(g, k) > _dist(g, g["vez"])]
     if depois:
-        g["fase"], g["vez"] = "turno", depois[0]
+        g["fase"], g["vez"] = "turno", min(depois, key=lambda k: _dist(g, k))
         return
     # fim da rodada
     rod = g["rodada"]
-    if rod % REGRAS["distribuir_a_cada_rodadas"] == 0:
+    if rod % REGRAS["distribuir_a_cada_rodadas"] == 0 and not g.get("revelando"):
         antes = len(g["baralho"])
-        for _ in range(REGRAS["cartas_por_rodada"]):
-            for k in ativos(g):
-                if g["baralho"]:
+        if antes and antes < len(ativos(g)) * REGRAS["cartas_por_rodada"]:
+            # não dá para distribuir por igual: as cartas restantes passam a ser reveladas
+            limite = REGRAS.get("revelar_uma_por_rodada_a_partir_de", 4)
+            g["revelando"] = "gradual" if antes >= limite else "tudo"
+        elif antes:
+            for _ in range(REGRAS["cartas_por_rodada"]):
+                for k in ativos(g):
                     g["jogadores"][k]["mao"].append(g["baralho"].pop())
-        if antes:
             log(g, f"Fim da rodada {rod}: {antes - len(g['baralho'])} carta(s) distribuída(s).")
+    if g.get("revelando"):
+        _revelar(g)
     if rod in REGRAS["rodadas_interrogatorio"]:
         g["fase"], g["interrogados"] = "interrogatorio", []
         log(g, "Hora do interrogatório: cada detetive faz uma pergunta a uma pessoa da casa.")
     else:
         g["rodada"] += 1
-        g["fase"], g["vez"] = "turno", ativos(g)[0]
+        g["fase"], g["vez"] = "turno", _abre_rodada(g)
+
+
+def _revelar(g):
+    if not g["baralho"]:
+        return
+    qtd = len(g["baralho"]) if g["revelando"] == "tudo" else 1
+    cartas = [g["baralho"].pop() for _ in range(qtd)]
+    g["reveladas"].extend(cartas)
+    nomes = ", ".join(_nome_carta(c) for c in cartas)
+    log(g, f"Fim da rodada {g['rodada']}: {'carta revelada' if qtd == 1 else 'cartas reveladas'} do baralho: {nomes}.")
 
 
 def palpite(g, i, s, a, l):
@@ -227,7 +276,7 @@ def _fechar_ultima(g):
 
 def opcoes_extras(g, j):
     marcas = j["notas"]["marcas"]
-    cats = {"suspeito": [x for x in NPC if x != g["vitima"]], "arma": list(ARMA), "local": list(LOCAL)}
+    cats = {"suspeito": [x for x in g["elenco"]["npcs"] if x != g["vitima"]], "arma": list(g["elenco"]["armas"]), "local": list(g["elenco"]["locais"])}
     out = []
     for c, ids in cats.items():
         livres = [f"{c}:{x}" for x in ids if marcas.get(f"{c}:{x}") != "descartado"]
@@ -242,15 +291,15 @@ def interrogar(g, i, npc, tipo, alvo):
         raise Erro("Não é hora de interrogar.")
     if not j["ativo"] or i in g["interrogados"]:
         raise Erro("Você não tem mais perguntas neste interrogatório.")
-    if npc not in NPC or npc == g["vitima"]:
+    if npc not in g["elenco"]["npcs"] or npc == g["vitima"]:
         raise Erro("Escolha alguém da casa para interrogar.")
     if tipo in ("passou", "suspeita"):
         alvo = None
     elif tipo == "local":
-        if alvo not in LOCAL:
+        if alvo not in g["elenco"]["locais"]:
             raise Erro("Escolha um local.")
     elif tipo == "arma":
-        if alvo not in ARMA:
+        if alvo not in g["elenco"]["armas"]:
             raise Erro("Escolha uma arma.")
     elif tipo == "extra":
         if alvo not in opcoes_extras(g, j):
@@ -258,7 +307,7 @@ def interrogar(g, i, npc, tipo, alvo):
     else:
         raise Erro("Pergunta inválida.")
     p = REGRAS["rodadas_interrogatorio"].index(g["rodada"])
-    texto = N.responder(g["seed"], g["noite"], g["vitima"], g["solucao"], npc, p, tipo, alvo)
+    texto = N.responder(g["seed"], g["noite"], g["vitima"], g["solucao"], npc, p, tipo, alvo, g["elenco"])
     j["respostas"].append({"rodada": g["rodada"], "npc": npc, "tipo": tipo, "alvo": alvo, "texto": texto})
     g["interrogados"].append(i)
     _fechar_interrogatorio(g)
@@ -271,7 +320,7 @@ def _fechar_interrogatorio(g):
             log(g, "23h30. Última chance de palpite antes que o assassino fuja.")
         else:
             g["rodada"] += 1
-            g["fase"], g["vez"] = "turno", ativos(g)[0]
+            g["fase"], g["vez"] = "turno", _abre_rodada(g)
 
 
 def _nome_carta(c):
@@ -334,9 +383,10 @@ def visao(g, i):
                        for x in g["jogadores"]],
          "notas": j["notas"]}
     if g["fase"] == "lobby":
+        v["modo"] = g.get("modo", "gradual")
         return v
-    v.update(vitima=g["vitima"], rodada=g["rodada"], vez=g["vez"], perguntou=g["perguntou"],
-             baralho=len(g["baralho"]), mao=j["mao"], vistos=j["vistos"], respostas=j["respostas"],
+    v.update(modo=g.get("modo", "gradual"), elenco=g["elenco"], vitima=g["vitima"], rodada=g["rodada"], vez=g["vez"], perguntou=g["perguntou"],
+             baralho=len(g["baralho"]), reveladas=g.get("reveladas", []), mao=j["mao"], vistos=j["vistos"], respostas=j["respostas"],
              pergunta=g["pergunta"])
     if g["fase"] == "resposta" and g["pergunta"]["responde"] == i:
         v["uteis"] = cartas_uteis(g, i)

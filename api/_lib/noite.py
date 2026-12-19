@@ -4,12 +4,19 @@ import random
 from .dados import ARMA, FRASES, LOCAL, NPC, REGRAS, VIZINHOS
 
 
+def _sub(e):
+    if not e:
+        return NPC, ARMA, LOCAL
+    return ({k: NPC[k] for k in e["npcs"]}, {k: ARMA[k] for k in e["armas"]}, {k: LOCAL[k] for k in e["locais"]})
+
+
 def rng(*partes):
     h = hashlib.sha256("|".join(map(str, partes)).encode()).digest()
     return random.Random(int.from_bytes(h[:8], "big"))
 
 
-def gerar_linha_do_tempo(seed, vitima, solucao):
+def gerar_linha_do_tempo(seed, vitima, solucao, elenco=None):
+    NPC, ARMA, LOCAL = _sub(elenco)
     r = rng(seed, "noite")
     suspeitos = [n for n in NPC if n != vitima]
     culpado = solucao["suspeito"]
@@ -35,7 +42,8 @@ def gerar_linha_do_tempo(seed, vitima, solucao):
     return {"periodos": periodos, "mentirosos": mentirosos}
 
 
-def figura(seed, npc, periodo, vitima, culpado):
+def figura(seed, npc, periodo, vitima, culpado, elenco=None):
+    NPC, ARMA, LOCAL = _sub(elenco)
     """Um único traço do culpado, nunca um que só ele tenha entre os suspeitos."""
     suspeitos = [NPC[n] for n in NPC if n != vitima]
     c = NPC[culpado]
@@ -44,7 +52,8 @@ def figura(seed, npc, periodo, vitima, culpado):
     return FRASES["tracos"][k][c[k]]
 
 
-def responder(seed, noite, vitima, solucao, npc_id, periodo, tipo, alvo):
+def responder(seed, noite, vitima, solucao, npc_id, periodo, tipo, alvo, elenco=None):
+    NPC, ARMA, LOCAL = _sub(elenco)
     r = rng(seed, npc_id, periodo, tipo, alvo or "")
     npc = NPC[npc_id]
     culpado = solucao["suspeito"]
@@ -52,7 +61,7 @@ def responder(seed, noite, vitima, solucao, npc_id, periodo, tipo, alvo):
     alcance = {npc["posto"], *VIZINHOS[npc["posto"]]}
     per = noite["periodos"][periodo]
     movs = [m for m in per["movimentos"] if m["quem"] != npc_id]
-    fig = figura(seed, npc_id, periodo, vitima, culpado)
+    fig = figura(seed, npc_id, periodo, vitima, culpado, elenco)
 
     def frase(chave, **kw):
         modelo = r.choice(FRASES[chave])

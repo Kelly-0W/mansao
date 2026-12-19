@@ -1,9 +1,58 @@
 [
-  {"id":"pistola","nome":"Pistola","frase":"a pistola","som":"um estalo seco"},
-  {"id":"faca","nome":"Faca de cozinha","frase":"a faca de cozinha","som":"um grito abafado"},
-  {"id":"castical","nome":"Castiçal","frase":"o castiçal","som":"um baque pesado"},
-  {"id":"corda","nome":"Corda de cortina","frase":"a corda de cortina","som":"alguém se debatendo"},
-  {"id":"veneno","nome":"Frasco de veneno","frase":"o frasco de veneno","som":"vidro caindo no chão"},
-  {"id":"aticador","nome":"Atiçador de lareira","frase":"o atiçador de lareira","som":"um baque pesado"},
-  {"id":"tesoura","nome":"Tesoura de poda","frase":"a tesoura de poda","som":"um grito abafado"}
+ {
+  "id": "pistola",
+  "nome": "Pistola",
+  "frase": "a pistola",
+  "som": "um estalo seco"
+ },
+ {
+  "id": "faca",
+  "nome": "Faca de cozinha",
+  "frase": "a faca de cozinha",
+  "som": "um grito abafado"
+ },
+ {
+  "id": "castical",
+  "nome": "Castiçal",
+  "frase": "o castiçal",
+  "som": "um baque pesado"
+ },
+ {
+  "id": "corda",
+  "nome": "Corda de cortina",
+  "frase": "a corda de cortina",
+  "som": "alguém se debatendo"
+ },
+ {
+  "id": "veneno",
+  "nome": "Frasco de veneno",
+  "frase": "o frasco de veneno",
+  "som": "vidro caindo no chão"
+ },
+ {
+  "id": "aticador",
+  "nome": "Atiçador de lareira",
+  "frase": "o atiçador de lareira",
+  "som": "um baque pesado"
+ },
+ {
+  "id": "tesoura",
+  "nome": "Tesoura de poda",
+  "frase": "a tesoura de poda",
+  "som": "um grito abafado"
+ },
+ {
+  "id": "estatueta",
+  "nome": "Estatueta de bronze",
+  "frase": "a estatueta de bronze",
+  "som": "um baque pesado",
+  "min_jogadores": 7
+ },
+ {
+  "id": "garrafa",
+  "nome": "Garrafa quebrada",
+  "frase": "a garrafa quebrada",
+  "som": "vidro caindo no chão",
+  "min_jogadores": 8
+ }
 ]
