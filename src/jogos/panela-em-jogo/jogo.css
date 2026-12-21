@@ -462,6 +462,20 @@
 
 .panela .panela-app > .bloco { margin-top: 16px; }
 
+.panela .topo-esquerda { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+
+.panela .saida {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #b9a887;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.panela .saida:hover { color: #f0e2c4; }
+
 .panela .hud-placas { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .panela .placa {

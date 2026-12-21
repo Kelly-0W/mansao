@@ -106,6 +106,7 @@ export default function Jogo() {
   const [redistribuirAberto, setRedistribuirAberto] = useState(false)
   const [itensRedistribuir, setItensRedistribuir] = useState([])
   const [filtroLivro, setFiltroLivro] = useState('')
+  const [saidaAberta, setSaidaAberta] = useState(false)
 
   const atualizar = useCallback(async () => {
     if (!sessao) return
@@ -133,11 +134,14 @@ export default function Jogo() {
     try {
       const d = await pedir(`/${sessao.codigo}/${acao}`, sessao.token, corpo)
       setV(d)
+      return true
     } catch (e) {
       setErro(e.message)
       atualizar()
+      return false
+    } finally {
+      setOcupado(false)
     }
-    setOcupado(false)
   }
 
   async function criar() {
@@ -385,7 +389,12 @@ export default function Jogo() {
     <div className="panela">
       <div className="panela-app">
         <header className="panela-topo">
-          <a className="voltar" href="/">← Hub</a>
+          <div className="topo-esquerda">
+            <a className="voltar" href="/">← Hub</a>
+            <button className="saida" onClick={() => setSaidaAberta(true)}>
+              {v.sou_dono ? 'Encerrar partida' : 'Sair da partida'}
+            </button>
+          </div>
           <div className="hud-placas">
             <div className="placa">
               <span className="placa-rotulo">Rodada {v.rodada} · Turno {v.turno}</span>
@@ -589,7 +598,7 @@ export default function Jogo() {
                   <li key={p.id} className={p.na_vez ? 'atual' : ''}>
                     <span>{p.nome}</span>
                     <b>{p.pontos} pts</b>
-                    <small>{p.receitas} receitas · {p.preparos} preparos</small>
+                    <small>{p.saiu ? 'saiu da partida' : `${p.receitas} receitas · ${p.preparos} preparos`}</small>
                   </li>
                 ))}
               </ul>
@@ -780,6 +789,39 @@ export default function Jogo() {
               ))}
             </div>
             <button className="botao-secundario" onClick={() => setProcessarPrep(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
+      {saidaAberta && (
+        <div className="panela-modal" role="dialog" aria-modal="true" aria-label="Confirmar saída">
+          <div className="modal-caixa">
+            <h2>{v.sou_dono ? 'Encerrar a partida?' : 'Sair da partida?'}</h2>
+            <p className="tela-dica">
+              {v.sou_dono
+                ? 'A partida termina agora para todos e o placar atual define o resultado. Não dá para desfazer.'
+                : 'Sua mão vai para o descarte e você não volta a esta partida.'}
+            </p>
+            <div className="troca-acoes">
+              <button
+                className="botao-grande"
+                disabled={ocupado}
+                onClick={async () => {
+                  setSaidaAberta(false)
+                  if (v.sou_dono) {
+                    await agir('encerrar-partida')
+                  } else {
+                    const ok = await agir('sair')
+                    if (ok) sair()
+                  }
+                }}
+              >
+                {v.sou_dono ? 'Sim, encerrar' : 'Sim, sair'}
+              </button>
+              <button className="botao-secundario" onClick={() => setSaidaAberta(false)}>
+                Cancelar
+              </button>
+            </div>
           </div>
         </div>
       )}

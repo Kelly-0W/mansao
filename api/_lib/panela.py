@@ -391,8 +391,10 @@ def _checar_vez(g, i):
 def _proximo(g):
     n = len(g["jogadores"])
     proximo = (g["atual"] + 1) % n
+    while g["jogadores"][proximo].get("saiu") and proximo != g["atual"]:
+        proximo = (proximo + 1) % n
 
-    if proximo == g["inicio"]:
+    if proximo <= g["atual"]:
         if g["comprasRodada"] == 0:
             g["rodadasSemCompra"] += 1
         else:
@@ -542,6 +544,50 @@ def concluir_troca(g, i):
     if i != t["de"]:
         raise Erro("Só quem propôs pode encerrar.")
     g["troca"] = None
+
+
+def sair(g, i):
+    """Abandona a partida. Só o anfitrião fica: ele encerra a partida."""
+    if g["fase"] in ("lobby", "fim"):
+        raise Erro("Não há partida em andamento para sair.")
+    if i == 0:
+        raise Erro("Quem criou a sala não pode sair: encerre a partida.")
+    jogador = g["jogadores"][i]
+    if jogador.get("saiu"):
+        raise Erro("Você já saiu desta partida.")
+
+    jogador["saiu"] = True
+    for c in jogador["mao"]:
+        g["descarte"]["ingredientes"].append(c["tipo"])
+    jogador["mao"] = []
+    for p in jogador["preparos"]:
+        g["descarte"]["preparos"].append(p["tipo"])
+    jogador["preparos"] = []
+    _log(g, f"{jogador['nome']} saiu da partida.")
+
+    if g.get("troca") and i in (g["troca"]["de"], g["troca"]["para"]):
+        g["troca"] = None
+
+    ativos = [j for j in g["jogadores"] if not j.get("saiu")]
+    if len(ativos) < 2:
+        _finalizar(g)
+        return
+
+    if g["fase"] == "descarte" and g["pendente"] and g["pendente"]["jogador"] == i:
+        g["pendente"] = None
+        g["fase"] = "turno"
+        _proximo(g)
+    elif g["atual"] == i:
+        _proximo(g)
+
+
+def encerrar_partida(g, i):
+    if i != 0:
+        raise Erro("Só quem criou a sala pode encerrar a partida.")
+    if g["fase"] in ("lobby", "fim"):
+        raise Erro("Não há partida em andamento para encerrar.")
+    _log(g, f"{g['jogadores'][i]['nome']} encerrou a partida.")
+    _finalizar(g)
 
 
 def cancelar_troca(g, i):
@@ -727,6 +773,7 @@ def visao(g, i, codigo=None):
         "atual": g["atual"],
         "atual_nome": atual["nome"],
         "sou_atual": g["atual"] == i,
+        "sou_dono": i == 0,
         "redistribuiu": g.get("redistribuiu", False),
         "pendente": g["pendente"] if g["pendente"] and g["pendente"]["jogador"] == i else None,
         "eu": {
@@ -739,7 +786,7 @@ def visao(g, i, codigo=None):
         },
         "jogadores": [
             {"id": k, "nome": j["nome"], "pontos": j["pontos"], "receitas": len(j["receitas"]),
-             "preparos": len(j["preparos"]), "na_vez": k == g["atual"]}
+             "preparos": len(j["preparos"]), "na_vez": k == g["atual"], "saiu": bool(j.get("saiu"))}
             for k, j in enumerate(g["jogadores"])
         ],
         "mercados": {"receitas": receitas_mercado, "preparos": preparos_mercado},

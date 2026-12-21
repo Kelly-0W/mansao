@@ -193,6 +193,8 @@ PANELA_ACOES = {
     "concluir-troca": lambda g, i, c: P.concluir_troca(g, i),
     "cancelar-troca": lambda g, i, c: P.cancelar_troca(g, i),
     "encerrar": lambda g, i, c: P.encerrar_turno(g, i),
+    "sair": lambda g, i, c: P.sair(g, i),
+    "encerrar-partida": lambda g, i, c: P.encerrar_partida(g, i),
     "descartar": lambda g, i, c: P.descartar(g, i, c.itens),
 }
 
