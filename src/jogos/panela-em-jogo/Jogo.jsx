@@ -39,7 +39,7 @@ function CartaReceita({ inst, jogador, acoes, aoComprar }) {
   return (
     <article className={'carta carta-receita' + (pode ? ' compravel' : '')}>
       <div className="carta-arte">
-        <CartaImagem id={r.id} emoji={r.emoji} alt={r.nome} />
+        <CartaImagem pasta="receitas" id={r.id} emoji={r.emoji} alt={r.nome} />
         <span className="nivel">{NIVEIS[r.nivel].nome}</span>
       </div>
       <h4>{r.nome}</h4>
@@ -58,7 +58,7 @@ function CartaPreparo({ inst, jogador, acoes, aoComprar }) {
   return (
     <article className={'carta carta-preparo' + (pode ? ' compravel' : '')}>
       <div className="carta-arte">
-        <CartaImagem id={p.id} emoji={p.emoji} alt={p.nome} />
+        <CartaImagem pasta="preparos" id={p.id} emoji={p.emoji} alt={p.nome} />
         <span className="nivel">Preparo</span>
       </div>
       <h4>{p.nome}</h4>
@@ -117,48 +117,94 @@ export default function Jogo() {
     return (
       <div className="panela">
         <div className="panela-setup">
-          <a className="voltar" href="/">← Voltar ao hub</a>
-
-          <div className="setup-caixa">
-            <div className="setup-marca">
-              <img src="/img/hub/logo.png" alt="" />
-              <span>GameRoot</span>
+          <div className="setup-conteudo">
+            <div className="setup-barra">
+              <a className="voltar" href="/">← Voltar ao hub</a>
+              <span className="setup-marca">
+                <img src="/img/hub/logo.png" alt="" />
+                GameRoot
+              </span>
             </div>
 
-            <h1>Panela em Jogo</h1>
-            <p className="setup-sub">
-              Um jogo de cartas para 2 a 8 jogadores: colete ingredientes, compre preparos,
-              processe alimentos e monte receitas para fechar conjuntos e somar pontos.
-            </p>
+            <div className="setup-folha">
+              <div className="setup-titulo">
+                <svg className="setup-utensilios" viewBox="0 0 180 72" aria-hidden="true">
+                  <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <ellipse cx="42" cy="26" rx="9" ry="13" transform="rotate(-24 42 26)" fill="#e6d2a6" />
+                    <path d="M49 36l14 24" />
+                    <path d="M136 38c-7-9-7-20 0-26 7 6 7 17 0 26z" />
+                    <path d="M136 12v26M130 18c4 3 8 3 12 0M129 25c5 3 9 3 14 0" />
+                    <path d="M136 38v22" />
+                  </g>
+                  <g fill="#f3e5c6" stroke="#7a5a2e" strokeWidth="2" strokeLinejoin="round">
+                    <circle cx="76" cy="34" r="10" />
+                    <circle cx="90" cy="25" r="12" />
+                    <circle cx="104" cy="34" r="10" />
+                    <rect x="73" y="34" width="34" height="13" rx="4" />
+                    <rect x="76" y="47" width="28" height="9" rx="3" fill="#e6d2a6" />
+                  </g>
+                </svg>
 
-            <label className="setup-campo">
-              Quantos jogadores?
-              <select value={qtd} onChange={(e) => setQtd(Number(e.target.value))}>
-                {[2, 3, 4, 5, 6, 7, 8].map((n) => (
-                  <option key={n} value={n}>{n} jogadores</option>
-                ))}
-              </select>
-            </label>
+                <h1>Panela em Jogo</h1>
+                <p className="setup-sub">Prepare receitas, colete ingredientes e vença na cozinha!</p>
+                <span className="ornamento" aria-hidden="true"><i />✦<i /></span>
+              </div>
 
-            <div className="setup-nomes">
-              {nomes.slice(0, qtd).map((n, i) => (
-                <input
-                  key={i}
-                  value={n}
-                  aria-label={`Nome do jogador ${i + 1}`}
-                  onChange={(e) => mudarNome(i, e.target.value)}
-                />
-              ))}
+              <div className="setup-campos">
+                <label className="setup-campo">
+                  <span className="campo-rotulo">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="9" cy="8" r="3.2" />
+                      <path d="M2.5 20c0-3.6 2.9-6.2 6.5-6.2s6.5 2.6 6.5 6.2z" />
+                      <circle cx="17" cy="9" r="2.6" />
+                      <path d="M15.5 14.2c3.3-.4 6 2 6 5.3h-4.2" />
+                    </svg>
+                    Quantos jogadores?
+                  </span>
+                  <select value={qtd} onChange={(e) => setQtd(Number(e.target.value))}>
+                    {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                      <option key={n} value={n}>{n} jogadores</option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="setup-nomes">
+                  {nomes.slice(0, qtd).map((n, i) => (
+                    <label className="campo-nome" key={i}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="8" r="3.6" />
+                        <path d="M5 20c0-3.9 3.1-6.8 7-6.8s7 2.9 7 6.8z" />
+                      </svg>
+                      <input
+                        value={n}
+                        aria-label={`Nome do jogador ${i + 1}`}
+                        onChange={(e) => mudarNome(i, e.target.value)}
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <button className="botao-iniciar" onClick={comecar}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <g fill="currentColor">
+                      <circle cx="7.5" cy="10" r="3.6" />
+                      <circle cx="12" cy="7.5" r="4.2" />
+                      <circle cx="16.5" cy="10" r="3.6" />
+                      <rect x="6.5" y="10" width="11" height="5" rx="1.6" />
+                      <rect x="7.5" y="16" width="9" height="3.4" rx="1" />
+                    </g>
+                  </svg>
+                  Começar partida
+                </button>
+
+                <details className="como-jogar">
+                  <summary>Como jogar</summary>
+                  <p>Cada jogador tem <b>2 ações</b> por turno: comprar uma receita ou preparo do mercado, processar um ingrediente com um preparo ou propor uma troca.</p>
+                  <p>No fim do turno todos compram 1 ingrediente. A mão cabe <b>7 ingredientes</b>.</p>
+                  <p>Receitas dão pontos na hora; completar um <b>conjunto</b> rende um bônus. A partida acaba quando ninguém consegue comprar receita ou após duas rodadas sem compras.</p>
+                </details>
+              </div>
             </div>
-
-            <button className="botao-grande" onClick={comecar}>Começar partida</button>
-
-            <details className="como-jogar">
-              <summary>Como jogar</summary>
-              <p>Cada jogador tem <b>2 ações</b> por turno: comprar uma receita ou preparo do mercado, processar um ingrediente com um preparo ou propor uma troca.</p>
-              <p>No fim do turno todos compram 1 ingrediente. A mão cabe <b>7 ingredientes</b>.</p>
-              <p>Receitas dão pontos na hora; completar um <b>conjunto</b> rende um bônus. A partida acaba quando ninguém consegue comprar receita ou após duas rodadas sem compras.</p>
-            </details>
           </div>
         </div>
       </div>
@@ -412,7 +458,14 @@ export default function Jogo() {
                   aria-label={`${CARTA[c.tipo].nome}${aberta ? ' (destacada)' : ''}`}
                   onClick={() => setCartaAberta(aberta ? null : c.iid)}
                 >
-                  <span className="carta-mao-emoji" aria-hidden="true">{CARTA[c.tipo].emoji}</span>
+                  <span className="carta-mao-arte">
+                    <CartaImagem
+                      pasta="ingredientes"
+                      id={c.tipo}
+                      emoji={CARTA[c.tipo].emoji}
+                      alt={CARTA[c.tipo].nome}
+                    />
+                  </span>
                   <span className="carta-mao-nome">{CARTA[c.tipo].nome}</span>
                 </button>
               )
