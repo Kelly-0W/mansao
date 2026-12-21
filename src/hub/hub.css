@@ -125,7 +125,7 @@
   text-decoration: none;
 }
 
-.hub .marca-icone { width: 46px; height: auto; flex: none; }
+.hub .marca-icone { width: 46px; height: 46px; object-fit: contain; flex: none; }
 
 .hub .menu { display: flex; flex-direction: column; gap: 8px; background: none; }
 
@@ -366,6 +366,15 @@
 }
 
 .hub a.card-jogo:hover img { transform: scale(1.06); }
+
+.hub .capa-vazia {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(120% 100% at 50% 0%, #4a5a3d, #26301f);
+  font-size: 42px;
+}
 
 .hub .corpo {
   position: absolute;
@@ -858,7 +867,7 @@
     color: var(--marrom);
   }
 
-  .hub .marca-mobile .marca-icone { width: 34px; }
+  .hub .marca-mobile .marca-icone { width: 34px; height: 34px; }
 
   .hub .icone-botao,
   .hub .avatar {

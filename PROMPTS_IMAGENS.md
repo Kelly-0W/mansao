@@ -2,7 +2,7 @@
 
 ## Como usar
 1. Copie o prompt inteiro (o estilo já vem dentro de cada um) e cole no gerador de imagens.
-2. Salve com o **nome exato** indicado, na **pasta indicada**, dentro de `public/img/`.
+2. Salve com o **nome exato** indicado, na **pasta indicada**, dentro de `public/img/mansao/`.
 3. Faça commit e suba. A imagem aparece sozinha no lugar do quadrado tracejado, sem mexer no código.
 
 Dica: gere primeiro a Helena. Quando gostar do resultado, anexe ela como **referência de estilo** nos outros prompts, o conjunto fica bem mais consistente.
@@ -14,7 +14,7 @@ Dica: gere primeiro a Helena. Quando gostar do resultado, anexe ela como **refer
 
 ## Todos os arquivos
 ```
-public/img/
+public/img/mansao/
 ├── retratos/   helena  rosa  bento  maria  juliana  matheus  otavio  joao
 ├── armas/      pistola  faca  castical  corda  veneno  aticador  tesoura
 ├── locais/     jardim  cozinha  adega  salao  hall  biblioteca  varanda  escritorio  quarto
@@ -22,7 +22,7 @@ public/img/
 └── telas/      capa  sala  interrogatorio  vitoria  derrota  mapa
             mesa  mesa-celular  mao-esquerda  mao-direita
 ```
-Exemplo: o retrato do Otávio é `public/img/retratos/otavio.png`.
+Exemplo: o retrato do Otávio é `public/img/mansao/retratos/otavio.png`.
 
 ## Direção de arte
 Noir pintado, festa dos anos 1920. Luz de vela, sombras fortes, vinho + dourado velho + preto + marfim (as mesmas cores da interface). Nada de texto dentro das imagens.

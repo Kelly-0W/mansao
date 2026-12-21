@@ -124,7 +124,7 @@ function useImagem(caminho) {
     setSrc(null)
     ;(async () => {
       for (const e of ['webp', 'png', 'jpg']) {
-        const u = `/img/${caminho}.${e}`
+        const u = `/img/mansao/${caminho}.${e}`
         const ok = await new Promise((r) => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = u })
         if (!vivo) return
         if (ok) { setSrc(u); return }

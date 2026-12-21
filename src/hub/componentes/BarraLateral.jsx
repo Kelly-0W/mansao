@@ -1,4 +1,4 @@
-import { IconeCasa, IconeEngrenagem, IconeGamepad, IconeGrade, IconeInfo, Livros } from '../icones.jsx'
+import { IconeCasa, IconeEngrenagem, IconeGrade, IconeInfo, Livros } from '../icones.jsx'
 
 const ITENS = [
   { id: 'inicio', rotulo: 'Início', Icone: IconeCasa },
@@ -18,7 +18,7 @@ export default function BarraLateral({ pagina, irPara, aberta }) {
           irPara('inicio')
         }}
       >
-        <IconeGamepad className="marca-icone" />
+        <img className="marca-icone" src="/img/hub/logo.png" alt="" />
         <span>GameRoot</span>
       </a>
 

@@ -11,7 +11,7 @@
 - `classico`: todo o baralho é dado no início; o que não divide por igual fica à vista.
 - API: ação `modo` (só o criador, no lobby) e `iniciar` aceita `modo`. A revanche mantém o modo.
 - Front (`src/App.jsx`): seletor de modo no lobby (só o criador clica; os outros veem o escolhido) e todas as listas (cartas, mapa, fichas, interrogatório, bloco de notas) filtradas pelo `elenco`. Se dois NPCs dividem um posto (Otávio e Caio no Hall), o mapa mostra os dois.
-- Arte a colocar em `public/img/`: `retratos/lucia`, `retratos/caio`, `armas/estatueta`, `armas/garrafa` (.webp, .png ou .jpg). Sem arte, o app mostra o espaço reservado.
+- Arte a colocar em `public/img/mansao/`: `retratos/lucia`, `retratos/caio`, `armas/estatueta`, `armas/garrafa` (.webp, .png ou .jpg). Sem arte, o app mostra o espaço reservado.
 
 ## Não incluído
 - Rodízio de quem abre a rodada: testado, não ajudou (`g["inicio"]` fica 0).

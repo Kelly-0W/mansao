@@ -1,7 +1,15 @@
+import { useState } from 'react'
+
 export default function CardJogo({ jogo, aoAbrir }) {
+  const [semCapa, setSemCapa] = useState(false)
+
   const conteudo = (
     <>
-      <img src={jogo.capa} alt={`Capa de ${jogo.nome}`} />
+      {semCapa ? (
+        <span className="capa-vazia" aria-hidden="true">{jogo.emoji || '🎮'}</span>
+      ) : (
+        <img src={jogo.capa} alt={`Capa de ${jogo.nome}`} onError={() => setSemCapa(true)} />
+      )}
       {jogo.status !== 'disponivel' && <span className="tag">Em breve</span>}
       <div className="corpo">
         <h3>{jogo.nome}</h3>

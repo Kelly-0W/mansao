@@ -1,4 +1,4 @@
-import { IconeGamepad, IconeMenu, IconePerfil } from '../icones.jsx'
+import { IconeMenu, IconePerfil } from '../icones.jsx'
 
 export default function TopoMobile({ aoAbrirMenu }) {
   return (
@@ -7,7 +7,7 @@ export default function TopoMobile({ aoAbrirMenu }) {
         <IconeMenu />
       </button>
       <div className="marca-mobile">
-        <IconeGamepad className="marca-icone" />
+        <img className="marca-icone" src="/img/hub/logo.png" alt="" />
         <span>GameRoot</span>
       </div>
       <button className="avatar" aria-label="Perfil">
