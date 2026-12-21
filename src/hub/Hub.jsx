@@ -58,7 +58,7 @@ export default function Hub() {
         id: `novo-${Date.now()}`,
         nome,
         descricao: 'Adicionado ao protótipo do hub.',
-        capa: capa || '/img/mansao/locais/hall.png',
+        capa: capa || '/img/mansao/locais/hall.webp',
         rota: null,
         status: 'disponivel',
         genero: 'Novo',

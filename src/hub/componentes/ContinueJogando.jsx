@@ -13,7 +13,7 @@ export default function ContinueJogando({ sessao, aoVoltar, aoDispensar }) {
       </div>
 
       <div className="continuar-card">
-        <img src="/img/mansao/telas/capa.png" alt="" />
+        <img src="/img/mansao/telas/capa.webp" alt="" />
         <div className="continuar-info">
           <strong>Meia-Noite na Mansão</strong>
           <span>Sala {sessao.codigo} · sessão salva neste navegador</span>

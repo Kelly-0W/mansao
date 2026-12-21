@@ -1,11 +1,6 @@
 {
   "framework": "vite",
-  "functions": {
-    "api/index.py": {
-      "includeFiles": "data/**",
-      "excludeFiles": "public/**"
-    }
-  },
+  "functions": { "api/index.py": { "includeFiles": "data/**" } },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/(.*)", "destination": "/index.html" }
