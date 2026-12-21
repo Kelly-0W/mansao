@@ -69,6 +69,11 @@ function CartaPreparo({ inst, acoes, meuTurno, aoComprar }) {
       </div>
       <h4>{inst.nome}</h4>
       <Custo custo={inst.custo} />
+      <ul className="preparo-receitas">
+        {inst.transformacoes.map((t, i) => (
+          <li key={i}>{t.de.emoji} {t.de.nome} → {t.para.emoji} {t.para.nome}</li>
+        ))}
+      </ul>
       <div className="carta-rodape">
         <b>3 usos</b>
         <button disabled={!pode} onClick={aoComprar}>Comprar</button>
@@ -100,6 +105,7 @@ export default function Jogo() {
   const [itensPagamento, setItensPagamento] = useState([])
   const [redistribuirAberto, setRedistribuirAberto] = useState(false)
   const [itensRedistribuir, setItensRedistribuir] = useState([])
+  const [filtroLivro, setFiltroLivro] = useState('')
 
   const atualizar = useCallback(async () => {
     if (!sessao) return
@@ -367,10 +373,13 @@ export default function Jogo() {
 
   const abas = [
     ['cozinha', 'Cozinha'],
+    ['livro', 'Livro'],
     ['conjuntos', 'Conjuntos'],
     ['mesa', 'Na mesa'],
     ['registro', 'Registro'],
   ]
+
+  const ingredientesDoLivro = [...new Map(v.livro.map((l) => [l.de.id, l.de])).values()]
 
   return (
     <div className="panela">
@@ -493,16 +502,29 @@ export default function Jogo() {
                   {eu.preparos.length === 0 && <p className="vazio-texto">Nenhum preparo ainda.</p>}
                   {eu.preparos.map((p) => (
                     <div className="preparo-item" key={p.iid}>
-                      <span className="preparo-nome">{p.emoji} {p.nome}</span>
-                      <span className="usos" aria-label={`${p.usos} usos`}>
-                        {[0, 1, 2].map((i) => <i key={i} className={i < p.usos ? 'cheio' : ''} />)}
-                      </span>
-                      <button
-                        disabled={!meuTurno || v.acoes === 0 || !validas(p).length}
-                        onClick={() => setProcessarPrep(p)}
-                      >
-                        Usar
-                      </button>
+                      <div className="preparo-linha">
+                        <span className="preparo-nome">{p.emoji} {p.nome}</span>
+                        <span className="usos" aria-label={`${p.usos} usos`}>
+                          {[0, 1, 2].map((i) => <i key={i} className={i < p.usos ? 'cheio' : ''} />)}
+                        </span>
+                        <button
+                          disabled={!meuTurno || v.acoes === 0 || !validas(p).length}
+                          onClick={() => setProcessarPrep(p)}
+                        >
+                          Usar
+                        </button>
+                      </div>
+                      <ul className="preparo-receitas">
+                        {p.transformacoes.map((t, k) => {
+                          const possivel = eu.mao.some((c) => c.id === t.de.id)
+                          return (
+                            <li key={k} className={possivel ? 'possivel' : ''}>
+                              {t.de.emoji} {t.de.nome} → {t.para.emoji} {t.para.nome}
+                              {possivel && <span className="selo">na mão</span>}
+                            </li>
+                          )
+                        })}
+                      </ul>
                     </div>
                   ))}
                 </div>
@@ -514,6 +536,32 @@ export default function Jogo() {
                     <span className="chip receita" key={r.iid}>{r.emoji} {r.nome}</span>
                   ))}
                 </div>
+              </>
+            )}
+
+            {abaInfo === 'livro' && (
+              <>
+                <div className="livro-filtro">
+                  <label>
+                    Filtrar por ingrediente
+                    <select value={filtroLivro} onChange={(e) => setFiltroLivro(e.target.value)}>
+                      <option value="">Todos</option>
+                      {ingredientesDoLivro.map((c) => (
+                        <option key={c.id} value={c.id}>{c.emoji} {c.nome}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <ul className="livro-lista">
+                  {v.livro
+                    .filter((l) => !filtroLivro || l.de.id === filtroLivro)
+                    .map((l, i) => (
+                      <li key={i}>
+                        <span className="livro-preparo">{l.preparo.emoji} {l.preparo.nome}</span>
+                        <span className="livro-transformacao">{l.de.emoji} {l.de.nome} → {l.para.emoji} {l.para.nome}</span>
+                      </li>
+                    ))}
+                </ul>
               </>
             )}
 

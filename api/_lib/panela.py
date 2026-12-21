@@ -195,6 +195,18 @@ def _preparo(tipo):
     }
 
 
+# Livro público: toda combinação ingrediente + preparo -> resultado.
+LIVRO = [
+    {
+        "preparo": {"id": p["id"], "nome": p["nome"], "emoji": p["emoji"]},
+        "de": _carta(t["de"]),
+        "para": _carta(t["para"]),
+    }
+    for p in PREPAROS
+    for t in p["transformacoes"]
+]
+
+
 def pode_pagar(mao, custo):
     restante = list(mao)
     for t in custo:
@@ -733,6 +745,7 @@ def visao(g, i, codigo=None):
         "mercados": {"receitas": receitas_mercado, "preparos": preparos_mercado},
         "conjuntos": conjuntos,
         "troca": _troca_visivel(g, i),
+        "livro": LIVRO,
         "log": g["log"][-10:][::-1],
         "limite_mao": LIMITE_MAO,
         "ranking": [

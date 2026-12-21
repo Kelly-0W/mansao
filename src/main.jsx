@@ -13,7 +13,8 @@ const parametros = new URLSearchParams(window.location.search)
 const naMansao =
   caminho.startsWith('/mansao') ||
   caminho.startsWith('/jogo/meia-noite-na-mansao') ||
-  parametros.has('sala')
+  // convites antigos da Mansão: /?sala=CODIGO (só na raiz)
+  (caminho === '/' && parametros.has('sala'))
 const naPanela = caminho.startsWith('/jogo/panela-em-jogo')
 
 createRoot(document.getElementById('root')).render(

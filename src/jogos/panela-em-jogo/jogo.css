@@ -801,6 +801,51 @@
   color: #f6ecd6;
 }
 
+/* Livro de receitas */
+.panela .livro-filtro { margin-bottom: 12px; }
+
+.panela .livro-filtro label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 280px;
+  color: #cbb995;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.panela .livro-filtro select {
+  padding: 8px 10px;
+  border: 1px solid #7a5a34;
+  border-radius: 7px;
+  background: rgba(30, 18, 10, .72);
+  color: #f0e2c4;
+  font: inherit;
+}
+
+.panela .livro-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panela .livro-lista li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(243, 229, 198, .08);
+  font-size: 13.5px;
+}
+
+.panela .livro-preparo { min-width: 108px; color: #d9c49a; font-weight: 800; }
+.panela .livro-transformacao { color: #f0e2c4; }
+
 .panela .aba-conteudo .sub-titulo:first-child { margin-top: 0; }
 
 /* ======================= COZINHA =========================== */
@@ -809,14 +854,43 @@
 
 .panela .preparo-item {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   padding: 8px 10px;
   border: 1px solid rgba(200, 160, 100, .2);
   border-radius: 8px;
   background: rgba(243, 229, 198, .1);
   font-size: 13.5px;
 }
+
+.panela .preparo-linha { display: flex; align-items: center; gap: 10px; }
+
+.panela .preparo-receitas {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  color: #bfae8c;
+}
+
+.panela .preparo-receitas li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.panela .preparo-receitas li.possivel { color: #f0e2c4; font-weight: 700; }
+
+.panela .preparo-receitas .selo {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(166, 90, 56, .35);
+  color: #f3e5c6;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.panela .carta .preparo-receitas { color: #6a5438; }
+.panela .carta .preparo-receitas li.possivel { color: #3b2c1c; }
 
 .panela .preparo-nome { flex: 1; font-weight: 700; }
 
@@ -1134,11 +1208,11 @@
     padding: 24px 14px 10px;
   }
 
-  .panela .carta-mao { width: 104px; height: 148px; margin: 0 -8px; }
+  .panela .carta-mao { width: 92px; height: 132px; margin: 0 -14px; }
   .panela .carta-mao:not(.aberta):hover { transform: rotate(var(--rot)) translateY(var(--y)); }
-  .panela .carta-mao-arte { height: 78px; margin-top: 4px; }
-  .panela .carta-mao-arte .carta-emoji { font-size: 30px; }
-  .panela .carta-mao-nome { font-size: 12px; }
+  .panela .carta-mao-arte { height: 66px; }
+  .panela .carta-mao-arte .carta-emoji { font-size: 28px; }
+  .panela .carta-mao-nome { font-size: 11px; }
   .panela .dica-mao { font-size: 11px; }
 
   .panela .setup-nomes { grid-template-columns: 1fr; }
