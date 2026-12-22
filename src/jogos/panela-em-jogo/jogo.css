@@ -516,6 +516,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 28px;
   margin-bottom: 16px;
+  min-width: 0;
 }
 
 .panela .mercado {
@@ -523,6 +524,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
+  min-width: 0;
 }
 
 .panela .mercado h2 {
@@ -548,9 +550,10 @@
 
 .panela .linha-cartas {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
   width: 100%;
+  min-width: 0;
 }
 
 /* ========================= CARTAS ========================== */
@@ -704,7 +707,7 @@
 .panela .vazio-texto { color: #bfae8c; font-size: 13px; }
 
 /* Leque de cartas da mão */
-.panela .bloco-mao { background: rgba(20, 12, 7, .45); }
+.panela .bloco-mao { background: rgba(20, 12, 7, .45); min-width: 0; }
 
 .panela .mao-cabecalho {
   display: flex;
@@ -725,6 +728,7 @@
   justify-content: center;
   min-height: 196px;
   padding: 30px 10px 8px;
+  min-width: 0;
 }
 
 .panela .carta-mao {
@@ -1201,8 +1205,15 @@
   .panela .mercados { grid-template-columns: 1fr; }
 }
 
+@media (min-width: 981px) {
+  .panela .mercados-largo { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 820px) {
   .panela .panela-app { width: 100%; padding: 10px 12px 90px; }
+
+  .panela .bloco-mao { padding-left: 8px; padding-right: 8px; }
+  .panela .mao-leque { padding-left: 6px; padding-right: 6px; }
 
   .panela .linha-cartas {
     display: flex;

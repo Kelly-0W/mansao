@@ -415,7 +415,7 @@ export default function Jogo() {
           <p className="vez-de">Vez de <b>{v.atual_nome}</b> · aguarde seu turno</p>
         )}
 
-        <div className="mercados">
+        <div className={'mercados' + (v.mercados.receitas.length > 4 ? ' mercados-largo' : '')}>
           <section className="mercado" aria-labelledby="mercado-receitas">
             <h2 id="mercado-receitas">Mercado de Receitas</h2>
             <div className="linha-cartas">

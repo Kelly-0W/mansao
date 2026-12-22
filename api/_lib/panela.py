@@ -265,6 +265,15 @@ def _pagar_escolhido(g, jogador, custo, itens):
     g["descarte"]["ingredientes"].extend(c["tipo"] for c in cartas)
 
 
+def tamanho_mercado(jogadores):
+    """Vagas no mercado de receitas conforme o número de jogadores."""
+    if jogadores <= 4:
+        return 3
+    if jogadores <= 6:
+        return 4
+    return 5
+
+
 def _repor(g, tipo, idx):
     if tipo == "preparos" and not g["baralhos"]["preparos"] and g["descarte"]["preparos"]:
         g["baralhos"]["preparos"] = g["descarte"]["preparos"][:]
@@ -272,6 +281,12 @@ def _repor(g, tipo, idx):
         g["descarte"]["preparos"] = []
     baralho = g["baralhos"][tipo]
     g["mercados"][tipo][idx] = _inst(g, baralho.pop()) if baralho else None
+
+
+def _repor_tudo(g, tipo):
+    for idx in range(len(g["mercados"][tipo])):
+        if not g["mercados"][tipo][idx]:
+            _repor(g, tipo, idx)
 
 
 def _log(g, texto):
@@ -347,14 +362,14 @@ def iniciar(g, i):
 
     g.update({
         "fase": "turno", "rodada": 1, "turno": 1, "acoes": ACOES_POR_TURNO,
-        "mercados": {"receitas": [None, None, None], "preparos": [None, None, None]},
+        "mercados": {"receitas": [None] * tamanho_mercado(n), "preparos": [None, None, None]},
         "baralhos": {
             "ingredientes": [c["id"] for c in INGREDIENTES for _ in range(3)],
             "receitas": [r["id"] for r in RECEITAS],
             "preparos": [p["id"] for p in PREPAROS for _ in range(2)],
         },
         "descarte": {"ingredientes": [], "receitas": [], "preparos": []},
-        "contador": 0, "comprasRodada": 0, "rodadasSemCompra": 0, "turnosRodada": 0,
+        "contador": 0, "comprasRodada": 0, "rodadasSemCompra": 0, "jogaramRodada": [],
         "troca": None, "pendente": None, "vencedores": [], "iniciado": True,
         "redistribuiu": False,
     })
@@ -367,7 +382,7 @@ def iniciar(g, i):
             j["mao"].append(_inst(g, g["baralhos"]["ingredientes"].pop()))
 
     for tipo in ("receitas", "preparos"):
-        for idx in range(3):
+        for idx in range(len(g["mercados"][tipo])):
             _repor(g, tipo, idx)
 
     tentativas = 0
@@ -376,7 +391,7 @@ def iniciar(g, i):
         abertas = [x["tipo"] for x in g["mercados"]["receitas"] if x]
         g["baralhos"]["receitas"] = abertas + g["baralhos"]["receitas"]
         random.shuffle(g["baralhos"]["receitas"])
-        for idx in range(3):
+        for idx in range(len(g["mercados"]["receitas"])):
             g["mercados"]["receitas"][idx] = None
             _repor(g, "receitas", idx)
 
@@ -398,19 +413,18 @@ def _checar_vez(g, i):
         raise Erro("Você já usou as duas ações. Encerre o turno.")
 
 
-def _proximo(g):
-    n = len(g["jogadores"])
-    proximo = (g["atual"] + 1) % n
-    while g["jogadores"][proximo].get("saiu") and proximo != g["atual"]:
-        proximo = (proximo + 1) % n
+def _proximo(g, conta=True):
+    # Repõe vagas vazias antes de checar o fim do mercado.
+    _repor_tudo(g, "receitas")
+    _repor_tudo(g, "preparos")
 
-    # A rodada fecha quando todos os jogadores ativos jogaram uma vez,
-    # independentemente de quem começou.
-    ativos = sum(1 for j in g["jogadores"] if not j.get("saiu"))
-    g["turnosRodada"] = g.get("turnosRodada", 0) + 1
+    # A rodada fecha quando todos os jogadores ativos jogaram uma vez.
+    if conta and g["atual"] not in g["jogaramRodada"]:
+        g["jogaramRodada"].append(g["atual"])
+    ativos = [k for k, j in enumerate(g["jogadores"]) if not j.get("saiu")]
 
-    if g["turnosRodada"] >= ativos:
-        g["turnosRodada"] = 0
+    if all(k in g["jogaramRodada"] for k in ativos):
+        g["jogaramRodada"] = []
         if g["comprasRodada"] == 0:
             g["rodadasSemCompra"] += 1
         else:
@@ -421,6 +435,11 @@ def _proximo(g):
         if g["rodadasSemCompra"] >= 2 or lotado:
             _finalizar(g)
             return
+
+    n = len(g["jogadores"])
+    proximo = (g["atual"] + 1) % n
+    while g["jogadores"][proximo].get("saiu") and proximo != g["atual"]:
+        proximo = (proximo + 1) % n
 
     g["atual"] = proximo
     g["turno"] += 1
@@ -443,7 +462,7 @@ def _finalizar(g):
 
 def comprar_receita(g, i, idx):
     _checar_vez(g, i)
-    if idx is None or not (0 <= idx < 3) or not g["mercados"]["receitas"][idx]:
+    if idx is None or not (0 <= idx < len(g["mercados"]["receitas"])) or not g["mercados"]["receitas"][idx]:
         raise Erro("Essa receita não está mais no mercado.")
     jogador = g["jogadores"][i]
     inst = g["mercados"]["receitas"][idx]
@@ -573,6 +592,7 @@ def sair(g, i):
         raise Erro("Você já saiu desta partida.")
 
     jogador["saiu"] = True
+    g["jogaramRodada"] = [k for k in g.get("jogaramRodada", []) if k != i]
     for c in jogador["mao"]:
         g["descarte"]["ingredientes"].append(c["tipo"])
     jogador["mao"] = []
@@ -592,9 +612,9 @@ def sair(g, i):
     if g["fase"] == "descarte" and g["pendente"] and g["pendente"]["jogador"] == i:
         g["pendente"] = None
         g["fase"] = "turno"
-        _proximo(g)
+        _proximo(g, conta=False)
     elif g["atual"] == i:
-        _proximo(g)
+        _proximo(g, conta=False)
 
 
 def encerrar_partida(g, i):
