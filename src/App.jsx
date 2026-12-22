@@ -174,22 +174,66 @@ function Inicio({ entrou, aviso }) {
     } catch (x) { setErro(x.message); setOcupado(false) }
   }
   return (
-    <main className="inicio">
-      <Imagem caminho="telas/capa" rotulo="capa" forma="capa" />
-      <h1>Meia-Noite<br />na Mansão</h1>
-      <p className="sub">Um jogo de dedução para 3 a 8 detetives</p>
-      <div className="modos">
-        {[['criar', 'Criar sala'], ['entrar', 'Entrar numa sala']].map(([id, t]) => (
-          <button key={id} type="button" className={modo === id ? 'on' : ''} onClick={() => { setModo(id); setErro('') }}>{t}</button>
-        ))}
+    <div className="arquivo-inicio">
+      <div className="arquivo-topo">
+        <a className="voltar-hub" href="/">← Voltar ao hub</a>
+        <span className="marca-hub">GameRoot · Arquivo confidencial</span>
       </div>
-      <form onSubmit={enviar}>
-        <label>Seu nome<input name="nome" value={nome} maxLength={20} onChange={(e) => setNome(e.target.value)} /></label>
-        {modo === 'entrar' && <label>Código da sala<input name="codigo" value={cod} maxLength={5} autoCapitalize="characters" onChange={(e) => setCod(e.target.value.toUpperCase())} /></label>}
-        <button disabled={ocupado || !nome.trim() || (modo === 'entrar' && cod.length !== 5)}>{modo === 'criar' ? 'Criar sala' : 'Entrar'}</button>
-      </form>
-      {erro && <div className="erro">{erro}</div>}
-    </main>
+
+      <main className="dossie-inicio">
+        <span className="carimbo-inicio" aria-hidden="true">Confidencial</span>
+
+        <div className="foto-inicio">
+          <span className="fita fita-esq" aria-hidden="true" />
+          <span className="fita fita-dir" aria-hidden="true" />
+          <img src="/img/mansao/telas/capa-inicio.webp" alt="Capa de Meia-Noite na Mansão" />
+        </div>
+
+        <p className="protocolo-inicio">Caso nº 013 · Jogo de dedução</p>
+        <h1 className="titulo-inicio">Meia-Noite<br /><em>na</em> Mansão</h1>
+        <p className="resumo-inicio">
+          Um crime entre a meia-noite e o amanhecer. Reúna de 3 a 8 detetives,
+          interrompa os suspeitos e descubra quem foi.
+        </p>
+
+        <div className="pastas-inicio" role="tablist" aria-label="Criar ou entrar numa sala">
+          {[['criar', 'Criar sala'], ['entrar', 'Entrar numa sala']].map(([id, t]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={modo === id}
+              className={'pasta-inicio' + (modo === id ? ' ativa' : '')}
+              onClick={() => { setModo(id); setErro('') }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+
+        <form className="formulario-inicio" onSubmit={enviar}>
+          <label className="campo-inicio">
+            <span>Detetive responsável</span>
+            <input name="nome" value={nome} maxLength={20} placeholder="Seu nome" onChange={(e) => setNome(e.target.value)} />
+          </label>
+
+          {modo === 'entrar' && (
+            <label className="campo-inicio">
+              <span>Código do caso</span>
+              <input name="codigo" value={cod} maxLength={5} placeholder="ABCDE" autoCapitalize="characters" onChange={(e) => setCod(e.target.value.toUpperCase())} />
+            </label>
+          )}
+
+          <button className="abrir-inicio" disabled={ocupado || !nome.trim() || (modo === 'entrar' && cod.length !== 5)}>
+            {modo === 'criar' ? 'Criar sala' : 'Entrar no caso'}
+          </button>
+        </form>
+
+        {erro && <div className="erro-inicio" role="alert">{erro}</div>}
+
+        <p className="rodape-dossie">3 a 8 detetives · uma mesa, um culpado</p>
+      </main>
+    </div>
   )
 }
 
