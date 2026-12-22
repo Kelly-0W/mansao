@@ -89,6 +89,9 @@ RECEITAS = [
     {"id": "salada-de-frutas", "nome": "Salada de frutas", "emoji": "🍓", "nivel": 1, "custo": ["banana"], "tags": ["fruta"]},
     {"id": "bruschetta", "nome": "Bruschetta", "emoji": "🍅", "nivel": 1, "custo": ["tomate"], "tags": ["italiana"]},
     {"id": "compota-de-maca", "nome": "Compota de maçã", "emoji": "🍎", "nivel": 1, "custo": ["maca"], "tags": ["fruta"]},
+    {"id": "limonada", "nome": "Limonada", "emoji": "🍋", "nivel": 1, "custo": ["limao", "acucar"], "tags": ["fruta"]},
+    {"id": "aneis-de-cebola", "nome": "Anéis de cebola", "emoji": "🧅", "nivel": 1, "custo": ["cebola", "farinha"], "tags": ["fast-food"]},
+    {"id": "pao-de-alho", "nome": "Pão de alho", "emoji": "🧄", "nivel": 1, "custo": ["pao", "alho"], "tags": ["brasil"]},
 
     # Nível 2 - Lanchonete
     {"id": "panquecas", "nome": "Panquecas", "emoji": "🥞", "nivel": 2, "custo": ["farinha", "ovo"], "tags": []},
@@ -103,6 +106,7 @@ RECEITAS = [
     {"id": "pao-chines", "nome": "Pão chinês", "emoji": "🥟", "nivel": 2, "custo": ["farinha", "carne"], "tags": ["chinesa"]},
     {"id": "arroz-coreano", "nome": "Arroz coreano", "emoji": "🍚", "nivel": 2, "custo": ["arroz", "tomate"], "tags": ["coreana"]},
     {"id": "coxinha", "nome": "Coxinha", "emoji": "🍗", "nivel": 2, "custo": ["frango", "farinha"], "tags": ["brasil"]},
+    {"id": "bolo-de-chocolate", "nome": "Bolo de chocolate", "emoji": "🍰", "nivel": 2, "custo": ["farinha", "ovo", "chocolate"], "tags": ["brasil"]},
 
     # Nível 3 - Restaurante
     {"id": "risoto", "nome": "Risoto", "emoji": "🍚", "nivel": 3, "custo": ["arroz-cozido", "queijo"], "tags": ["italiana"]},
@@ -262,6 +266,10 @@ def _pagar_escolhido(g, jogador, custo, itens):
 
 
 def _repor(g, tipo, idx):
+    if tipo == "preparos" and not g["baralhos"]["preparos"] and g["descarte"]["preparos"]:
+        g["baralhos"]["preparos"] = g["descarte"]["preparos"][:]
+        random.shuffle(g["baralhos"]["preparos"])
+        g["descarte"]["preparos"] = []
     baralho = g["baralhos"][tipo]
     g["mercados"][tipo][idx] = _inst(g, baralho.pop()) if baralho else None
 
@@ -272,11 +280,13 @@ def _log(g, texto):
 
 def _comprar_ingrediente(g, jogador):
     if not g["baralhos"]["ingredientes"]:
-        if not g["descarte"]["ingredientes"]:
+        # Só os básicos voltam ao baralho; processados saem de circulação.
+        basicos = [t for t in g["descarte"]["ingredientes"] if t not in PROCESSADO]
+        if not basicos:
             return None
-        g["baralhos"]["ingredientes"] = g["descarte"]["ingredientes"][:]
+        g["descarte"]["ingredientes"] = [t for t in g["descarte"]["ingredientes"] if t in PROCESSADO]
+        g["baralhos"]["ingredientes"] = basicos
         random.shuffle(g["baralhos"]["ingredientes"])
-        g["descarte"]["ingredientes"] = []
     tipo = g["baralhos"]["ingredientes"].pop()
     carta = _inst(g, tipo)
     jogador["mao"].append(carta)
@@ -344,7 +354,7 @@ def iniciar(g, i):
             "preparos": [p["id"] for p in PREPAROS for _ in range(2)],
         },
         "descarte": {"ingredientes": [], "receitas": [], "preparos": []},
-        "contador": 0, "comprasRodada": 0, "rodadasSemCompra": 0,
+        "contador": 0, "comprasRodada": 0, "rodadasSemCompra": 0, "turnosRodada": 0,
         "troca": None, "pendente": None, "vencedores": [], "iniciado": True,
         "redistribuiu": False,
     })
@@ -394,7 +404,13 @@ def _proximo(g):
     while g["jogadores"][proximo].get("saiu") and proximo != g["atual"]:
         proximo = (proximo + 1) % n
 
-    if proximo <= g["atual"]:
+    # A rodada fecha quando todos os jogadores ativos jogaram uma vez,
+    # independentemente de quem começou.
+    ativos = sum(1 for j in g["jogadores"] if not j.get("saiu"))
+    g["turnosRodada"] = g.get("turnosRodada", 0) + 1
+
+    if g["turnosRodada"] >= ativos:
+        g["turnosRodada"] = 0
         if g["comprasRodada"] == 0:
             g["rodadasSemCompra"] += 1
         else:
